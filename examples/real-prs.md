@@ -1,8 +1,14 @@
 # Real PRs, scored as-is
 
 These are real pull requests by this repo's author, scored after the
-fact with the secondary `--pr` mode on 2026-12-21. Scores are reported
-exactly as the tool produced them — including the uncomfortable one.
+fact with the secondary `--pr` mode on 2026-12-21, before later scoring
+changes. Current diffs, templates and scores may differ. Scores are
+reported exactly as the tool produced them — including the
+uncomfortable one. Base checks total 100; when the checker finds a PR
+template, template compliance adds a further 10-point check, which is
+why aeon#4145 is scored out of 110. It earned 80 base points and
+3 template points (4 of 13 items, scaled to 10 and rounded).
+83/110 is about 75.45%, displayed as 75%.
 
 | PR | Outcome | Score | What the tool flagged |
 |---|---|---|---|

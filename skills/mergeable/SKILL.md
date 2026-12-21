@@ -80,16 +80,14 @@ paths for the same pattern in the same push so the reviewer does not
 have to find it one path at a time. → `references/maintainer-communication.md`
 
 ### 7. Mergeability Score gate
-Before opening, score the change with the `mergeable.py` CLI from the
-repository root (diff size, file scope, unrelated files, tests and
-their assertions, the repo's PR-template sections, description
-sections, disclosure). Run it with `--repo` so changed test files are
-inspected for real assertions — an empty or `assert True`-only test
-file fails — and the repository's own PR template is checked against
-your description; fill every heading and checkbox it asks for. Below
-70: do not open — fix the failures first. 70–84: fix the warnings.
-85+: ready for a human to look at. The score checks the shape of the
-change, not its correctness; it never overrides a hard gate above.
+Run the installed CLI from the target checkout. Use
+`mergeable check --description pr.md` for tracked edits (stage new files)
+or add `--base origin/main` for committed changes. Use the actual base
+branch. If the command is unavailable, install from the mergeable project
+as documented in its README. Never guess a score.
+Stop on BLOCKED, errors or unmet policy requirements. Inspect each warning.
+A passing score only describes the diff and description. Confirm the test
+output and all required disclosures with the contributor.
 
 ## After opening
 

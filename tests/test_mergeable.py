@@ -485,5 +485,58 @@ class TestTemplateCli(unittest.TestCase):
             self.assertEqual(code, 0)  # still above the 70% gate
 
 
+class TestAuditFixes(unittest.TestCase):
+    """False positives found auditing the scoring engine (2026-12-21)."""
+
+    def test_self_equal_unittest_assertions_are_trivial(self):
+        for snippet in ("self.assertEqual(1, 1)", "self.assertEqual(x, x)",
+                        "self.assertIs(y, y)"):
+            result = mergeable.analyze_test_content(
+                "tests/test_a.py", f"def test_a():\n    {snippet}\n")
+            self.assertEqual(result["status"], "trivial", snippet)
+
+    def test_dead_branch_assertions_do_not_count(self):
+        result = mergeable.analyze_test_content(
+            "tests/test_a.py",
+            "def test_a():\n    if False:\n        assert f() == 1\n")
+        self.assertEqual(result["status"], "empty")
+
+    def test_generic_identical_literal_assertions_are_trivial(self):
+        for path, line in (("a.test.js", "assert.equal(1, 1);"),
+                           ("a.test.js", "expect(2).toBe(2);"),
+                           ("a_test.rs", "assert_eq!(1, 1);")):
+            result = mergeable.analyze_test_content(path, line)
+            self.assertEqual(result["status"], "trivial", line)
+
+    def test_commented_out_assertions_do_not_count(self):
+        result = mergeable.analyze_test_content(
+            "a.test.js", "// expect(x).toBe(1)\n# assert x == 1\n")
+        self.assertEqual(result["status"], "empty")
+
+    def test_keyword_stuffed_description_does_not_pass(self):
+        summary, evidence, _ = mergeable.check_description(
+            "Summary reproduction evidence fail-to-pass ai-assisted")
+        self.assertNotEqual(summary["status"], "pass")
+        self.assertNotEqual(evidence["status"], "pass")
+
+    def test_dependency_kind_allows_lockfile(self):
+        files = ["package.json", "package-lock.json"]
+        self.assertEqual(
+            mergeable.check_unrelated_files(files)["status"], "warn")
+        self.assertEqual(
+            mergeable.check_unrelated_files(files, kind="dependency")["status"],
+            "warn")  # package.json itself is still suspect
+        self.assertEqual(
+            mergeable.check_unrelated_files(
+                ["src/a.py", "package-lock.json"], kind="dependency")["status"],
+            "pass")
+
+    def test_extract_deleted_test_files(self):
+        diff = ("--- a/tests/test_old.py\n+++ /dev/null\n"
+                "--- a/src/a.py\n+++ b/src/a.py\n")
+        self.assertEqual(mergeable.extract_deleted_test_files(diff),
+                         ["tests/test_old.py"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,56 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ['3.11', '3.13']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest discover -s tests -v
+      - run: python -m pip install .
+      - run: mergeable init --target installed-skills
+      - run: mergeable --version
+      - name: Check Node launcher
+        shell: bash
+        run: |
+          launcher=mergeable
+          if [[ "$RUNNER_OS" == "Windows" ]]; then launcher=mergeable.cmd; fi
+          npx --offline --yes --package=. "$launcher" --version | grep 'mergeable 0.3.0'
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: docker pull python:3.11-slim
+      - run: python -m unittest discover -s tests -p test_replay.py -v
+        env:
+          MERGEABLE_TEST_DOCKER: '1'
+  preflight:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - uses: ./
+        with:
+          mode: advisory
