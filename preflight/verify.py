@@ -17,13 +17,19 @@ def snapshot(root, revision, folder, only=None):
         mode, kind, oid = meta.split()
         if mode == "120000" or kind != "blob":
             raise ValueError("Verification currently requires regular files without submodules")
+        parts = path.split("/")
+        if any(part.lower() in ("", ".", "..", ".git") or "\\" in part
+               or ":" in part for part in parts):
+            raise ValueError("Unexpected snapshot path")
         target = (folder / path).resolve()
-        if not target.is_relative_to(folder) or ".git" in target.parts:
+        if not target.is_relative_to(folder):
             raise ValueError("Unexpected snapshot path")
         target.parent.mkdir(exist_ok=True, parents=True)
         with target.open("wb") as output:
-            subprocess.run(["git", "-C", str(root), "cat-file", "blob", oid],
-                           stdout=output, check=True, timeout=30)
+            proc = subprocess.run(["git", "-C", str(root), "cat-file", "blob", oid],
+                                  stdout=output, timeout=30)
+            if proc.returncode:
+                raise ValueError("Failed to read a committed snapshot file")
         if mode == "100755":
             target.chmod(0o755)
 
@@ -50,12 +56,22 @@ def verify(root, base, image, command, runner=subprocess.run):
             snapshot(root, revision, folder)
             if key == "before":
                 snapshot(root, tip, folder, tests)
-            cmd = ["docker", "run", "--rm", "--pull=never", "--network=none",
+            cidfile = folder.parent / "container.id"
+            cmd = ["docker", "run", "--cidfile", str(cidfile),
+                   "--rm", "--pull=never", "--network=none",
                    "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
                    "--pids-limit=128", "--memory=1g", "--cpus=1", "--tmpfs", "/tmp",
                    "--mount", f"type=bind,src={folder},dst=/work,readonly",
                    "-w", "/work", image, *command]
-            p = runner(cmd, capture_output=True, timeout=120)
+            try:
+                p = runner(cmd, capture_output=True, timeout=120)
+            except (subprocess.TimeoutExpired, KeyboardInterrupt):
+                # The daemon can outlive the CLI. Only remove this invocation's container.
+                if cidfile.is_file():
+                    cid = cidfile.read_text(encoding="ascii").strip()
+                    if re.fullmatch(r"[0-9a-f]{64}", cid):
+                        runner(["docker", "rm", "-f", cid], capture_output=True, timeout=15)
+                raise
             if p.returncode not in (0, 1):
                 raise ValueError(f"Container/test error ({p.returncode}): {p.stderr[-500:]!r}")
             result[key] = dict(exit=p.returncode,

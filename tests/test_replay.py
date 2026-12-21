@@ -26,6 +26,11 @@ class Replay(unittest.TestCase):
 
     def test_snapshots(self):
         def runner(cmd, **kwargs):
+            self.assertEqual(cmd[:2], ["docker", "run"])
+            self.assertIn("--read-only", cmd)
+            self.assertIn("--cap-drop=ALL", cmd)
+            self.assertIn("--pull=never", cmd)
+            self.assertTrue(cmd[cmd.index("--mount")+1].endswith("dst=/work,readonly"))
             path = Path(cmd[cmd.index("--mount")+1].split("src=")[1].split(",dst=")[0])
             self.assertIn("--network=none", cmd)
             self.assertTrue((path / "test_calc.py").exists())
@@ -33,6 +38,19 @@ class Replay(unittest.TestCase):
             return subprocess.CompletedProcess(cmd, int(old), b"", b"")
         report = verify(self.root, "HEAD~1", "python", ["python", "test_calc.py"], runner)
         self.assertTrue(report["fail_to_pass"])
+
+    def test_cleanup_on_timeout(self):
+        calls = []
+        def runner(cmd, **kwargs):
+            calls.append(cmd)
+            if cmd[1] == "run":
+                if "--cidfile" in cmd:
+                    Path(cmd[cmd.index("--cidfile")+1]).write_text("a" * 64)
+                raise subprocess.TimeoutExpired(cmd, 120)
+            return subprocess.CompletedProcess(cmd, 0)
+        with self.assertRaises(subprocess.TimeoutExpired):
+            verify(self.root, "HEAD~1", "python", ["python", "test_calc.py"], runner)
+        self.assertEqual(calls[1:], [["docker", "rm", "-f", "a" * 64]])
 
     @unittest.skipUnless(os.getenv("MERGEABLE_TEST_DOCKER"), "Requires Docker")
     def test_container(self):
