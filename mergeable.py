@@ -85,7 +85,8 @@ def _matches(patterns, path):
 
 
 def is_test_file(path):
-    return _matches(TEST_PATTERNS, path)
+    return (not re.search(r"\.(md|rst|txt|json|csv|ya?ml|toml)$", path, re.I)
+            and _matches(TEST_PATTERNS, path))
 
 
 def is_docs_file(path):
@@ -129,7 +130,7 @@ TRIVIAL_ASSERTION_PATTERNS = [
     # assert_eq!(1, 1), XCTAssertEqual("a", "a"), assertEqual(x, x) is
     # handled by the Python AST path.
     r"\b\w*[Aa]ssert\w*\s*(?:\.\w+)?\s*!?\s*\(\s*(\d+(?:\.\d+)?|true|false|\"[^\"]*\"|'[^']*')\s*,\s*\1\s*[,\)]",
-    r"\bexpect\s*\(\s*(\d+(?:\.\d+)?|\"[^\"]*\"|'[^']*')\s*\)\s*\.\s*to(?:Be|Equal)\s*\(\s*\1\s*\)",
+    r"\bexpect\s*\(\s*(\d+(?:\.\d+)?|true|false|\"[^\"]*\"|'[^']*')\s*\)\s*\.\s*to(?:Be|Equal)\s*\(\s*\1\s*\)",
 ]
 
 # Assertion idioms across common test frameworks.
@@ -167,29 +168,44 @@ REAL_ASSERTION_PATTERNS = [
 ]
 
 
+def _fixed_pair(a, b):
+    # Repeated calls may legitimately test idempotence or determinism.
+    return (isinstance(a, ast.Constant) and isinstance(b, ast.Constant)
+            or isinstance(a, ast.Name) and isinstance(b, ast.Name) and a.id == b.id)
+
+
 def _is_trivial_expr(node):
-    """True for expressions that are constant-truthy or self-comparisons."""
     if isinstance(node, ast.Constant):
-        return bool(node.value)
+        return True
     if isinstance(node, ast.Compare) and len(node.comparators) == 1:
-        return ast.dump(node.left) == ast.dump(node.comparators[0])
+        return _fixed_pair(node.left, node.comparators[0])
     if isinstance(node, ast.BoolOp):
+        for value in node.values:
+            if isinstance(value, ast.Constant) and bool(value.value) == isinstance(node.op, ast.Or):
+                return True
         return all(_is_trivial_expr(value) for value in node.values)
     return False
 
 
 def _live_nodes(tree):
-    """Yield nodes outside constant-false branches (if False: / while 0:)."""
+    """Skip statically unreachable branches and terminated statement lists."""
     stack = [tree]
     while stack:
         node = stack.pop()
         yield node
-        children = list(ast.iter_child_nodes(node))
-        if isinstance(node, (ast.If, ast.While)) \
-                and isinstance(node.test, ast.Constant) and not node.test.value:
-            dead = {id(child) for child in node.body}
-            children = [child for child in children if id(child) not in dead]
-        stack.extend(children)
+        if isinstance(node, (ast.If, ast.While, ast.IfExp)) and isinstance(node.test, ast.Constant):
+            selected = node.body if node.test.value else node.orelse
+            stack.extend(selected if isinstance(selected, list) else [selected])
+            continue
+        for _, value in ast.iter_fields(node):
+            if isinstance(value, ast.AST):
+                stack.append(value)
+            elif isinstance(value, list):
+                for child in value:
+                    if isinstance(child, ast.AST):
+                        stack.append(child)
+                    if isinstance(child, (ast.Return, ast.Raise, ast.Break, ast.Continue)):
+                        break
 
 
 def _analyze_python_assertions(text):
@@ -208,14 +224,14 @@ def _analyze_python_assertions(text):
         elif isinstance(node, ast.Call):
             func = node.func
             name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
-            if name.startswith("assert") and name != "assert":
+            if re.match(r"assert[A-Z_]", name):
                 # unittest-style: self.assertEqual(...), assert_that(...)
                 if name in ("assertTrue", "assertFalse") and node.args \
                         and isinstance(node.args[0], ast.Constant):
                     trivial += 1
                 elif name in ("assertEqual", "assertEquals", "assertIs",
                               "assertAlmostEqual") and len(node.args) >= 2 \
-                        and ast.dump(node.args[0]) == ast.dump(node.args[1]):
+                        and _fixed_pair(node.args[0], node.args[1]):
                     # assertEqual(1, 1) / assertEqual(x, x) can never fail.
                     trivial += 1
                 else:
@@ -225,7 +241,24 @@ def _analyze_python_assertions(text):
     return real, trivial
 
 
-def _analyze_generic_assertions(text):
+_CODE_TOKEN = re.compile(
+    r"""//[^\n]*|/\*[\s\S]*?(?:\*/|\Z)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'"""
+)
+
+
+def _analyze_generic_assertions(text, path):
+    # Strip C-style comments without truncating URLs inside quoted strings.
+    if path.endswith((".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".java",
+                      ".go", ".rs", ".c", ".cpp", ".cs", ".kt", ".swift")):
+        literals = {}
+
+        def mask(match):
+            token = match.group()
+            if token.startswith("/"):
+                return " " + "\n" * token.count("\n")
+            return '"s%d"' % literals.setdefault(token, len(literals))
+
+        text = _CODE_TOKEN.sub(mask, text).replace(";", "\n")
     real = trivial = 0
     for line in text.splitlines():
         stripped = line.strip()
@@ -249,7 +282,7 @@ def analyze_test_content(path, text):
     if path.endswith(".py"):
         counts = _analyze_python_assertions(text or "")
     if counts is None:
-        counts = _analyze_generic_assertions(text or "")
+        counts = _analyze_generic_assertions(text or "", path)
     real, trivial = counts
     if real > 0:
         status = "real"
@@ -420,10 +453,11 @@ def check_description(description):
     if rules.PLACEHOLDER.search(text):
         text = ""
     words = len(text.split())
+    substantive = len(set(text.lower().split())) >= 8
 
     summary_max = 10
     if _has_section(text, ["summary", "what this changes", "what changed", "## what", "why"]) \
-            and words >= 20:
+            and words >= 20 and substantive:
         summary = _check("description_summary", "pass", summary_max, summary_max,
                          "description has a summary/what/why section")
     elif _has_section(text, ["summary", "what this changes", "what changed", "## what", "why"]):
@@ -455,7 +489,9 @@ def check_description(description):
         ["fail-to-pass", "fail to pass", "fails on", "passes with", "passes after",
          "after this", "test output", "evidence"],
     )
-    if has_repro and has_proof and words >= 20:
+    if re.search(r"(?im)^#{1,6}\s+(?:reproduction|evidence)[^\n]*\n\s*(?:none|n/a|not run)\s*$", text):
+        has_proof = False
+    if has_repro and has_proof and words >= 20 and substantive:
         evidence = _check("reproduction_evidence", "pass", evidence_max, evidence_max,
                           "description shows reproduction and before/after evidence")
     elif has_repro or has_proof:
@@ -475,8 +511,8 @@ def check_description(description):
     if _has_section(
         text,
         ["ai-assisted", "ai assisted", "ai-generated", "ai generated",
-         "generated with", "assisted by", "disclosure", "no ai was used",
-         "written without ai"],
+         "generated with ai", "assisted by ai", "no ai was used",
+         "written without ai", "used ai", "used copilot", "used chatgpt", "used codex"],
     ):
         disclosure = _check("ai_disclosure", "pass", disclosure_max, disclosure_max,
                             "description discloses AI use (or states none was used)")
