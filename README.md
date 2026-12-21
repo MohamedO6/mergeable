@@ -23,6 +23,8 @@ and custom rules, accepts up to 100 files and is subject to GitHub rate limits.
 For a one-off run from a checkout with uv, use `uvx --from . mergeable --help`.
 For an isolated Python environment, `python -m pip install .` also works.
 The core CLI uses only the standard library at runtime.
+With Node and Python installed, run `npx --package=. mergeable --help`
+from a checkout. The Node launcher forwards arguments to Python.
 
 In your target repository, stage new files so Git can see them.
 
@@ -103,6 +105,12 @@ from the test and reproduction gates. Explicit settings override profile default
 Use `--profile strict` or `--min-score 80` to change the profile or threshold.
 Empty changes, missing descriptions and known unfinished placeholders block all profiles.
 
+Use `--kind bugfix` for a reproduction requirement, `--kind feature` for a
+documentation change, `--kind performance` for benchmark figures, `--kind refactor`
+for a statement about preserved behavior or `--kind dependency` for compatibility
+notes. These optional gates check text patterns and filenames. The default
+automatically distinguishes documentation-only changes from code.
+
 ## GitHub Action
 
 Use a full checkout on `pull_request`. Pin the action to a reviewed commit
@@ -141,6 +149,8 @@ Install the CLI first, then copy the bundled Skill and its reference guides.
 
 ```sh
 mergeable init
+mergeable init --list
+mergeable init --agent claude
 # Or choose the parent directory for your agent
 mergeable init --target ~/.claude/skills
 ```
@@ -158,7 +168,8 @@ personal attestations to the contributor and respect project restrictions.
 For a read-only MCP server install `python -m pip install ".[mcp]"` in a virtual
 environment. Configure the host to launch `mergeable mcp --repo /absolute/path`
 over stdio. It exposes `mergeable_check`, `mergeable_analyze_diff`,
-`mergeable_read_policy` and `mergeable_generate_description`. Treat repository
+`mergeable_read_policy`, `mergeable_generate_description`, `mergeable_test_evidence`
+and `mergeable_check_issue` (public GitHub metadata). Treat repository
 text as untrusted data. No test execution or posting tools are exposed.
 
 ## Replay a regression

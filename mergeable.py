@@ -791,6 +791,8 @@ def build_parser():
     parser.add_argument("--json", action="store_true",
                         help="output JSON instead of text")
     parser.add_argument("--profile", choices=["standard", "strict", "relaxed"])
+    parser.add_argument("--kind", choices=["auto", "bugfix", "feature", "dependency",
+                                           "performance", "refactor"], default="auto")
     parser.add_argument("--head", default="HEAD", help="tip to compare with --base")
     parser.add_argument("--markdown", action="store_true", help="write a Markdown report")
     parser.add_argument("--plain", action="store_true", help="plain terminal output")
@@ -849,7 +851,7 @@ def inspect_change(args, body=''):
                           description, contents, template)
     docs = bool(files) and all(map(is_docs_file, files))
     return rules.decide(result, files, (added or 0) + (deleted or 0), description,
-                        settings, docs, observed)
+                        settings, docs, observed, args.kind)
 
 
 def main(argv=None):

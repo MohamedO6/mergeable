@@ -76,6 +76,13 @@ class Snapshot(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.check("--tests-changed")
 
+    def test_change_specific_requirements(self):
+        self.test.write_text("def test_new():\n    assert calc() == 2\n")
+        self.assertEqual(self.check("--kind", "bugfix")["decision"], "PASS")
+        for kind in ("feature", "performance", "dependency", "refactor"):
+            with self.subTest(kind=kind):
+                self.assertEqual(self.check("--kind", kind)["decision"], "BLOCKED")
+
     def test_docs(self):
         self.git("restore", "calc.py")
         (self.root / "guide.md").write_text("Hello")

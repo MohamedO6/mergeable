@@ -35,7 +35,7 @@ def config(root, ref=None, profile=None):
     return values
 
 
-def decide(result, files, lines, description, settings, docs, verified=True):
+def decide(result, files, lines, description, settings, docs, verified=True, kind="auto"):
     status = {c["name"]: c["status"] for c in result["checks"]}
     reasons = []
     if not files:
@@ -44,6 +44,22 @@ def decide(result, files, lines, description, settings, docs, verified=True):
         reasons.append("Replace unfinished description placeholders.")
     if not clean(description):
         reasons.append("Provide a PR description.")
+    if kind == "auto":
+        kind = "documentation" if docs else "code" if files else "empty"
+    if kind == "bugfix" and status["reproduction_evidence"] != "pass":
+        reasons.append("Describe how to reproduce the bug and the before/after result.")
+    if kind == "performance" and not re.search(
+            r"\bbenchmark\w*\b.*?\d+(?:\.\d+)?\s*(?:ms|ns|us|s|%|x|ops/s)",
+            clean(description), re.I | re.S):
+        reasons.append("Supply benchmark results with units.")
+    if kind == "feature" and not any(map(lambda p: p.lower().endswith((".md", ".rst")), files)):
+        reasons.append("Document the new feature in Markdown or reStructuredText.")
+    if kind == "refactor" and not re.search(
+            r"unchanged|preserv\w* behavio[u]?r|no behavio[u]?r\w* change",
+            clean(description), re.I):
+        reasons.append("Explain which behavior the refactor preserves.")
+    if kind == "dependency" and not re.search(r"compatib|breaking|migration", clean(description), re.I):
+        reasons.append("Describe dependency compatibility or migration requirements.")
     if not docs and settings["require_tests"] and status["tests_changed"] != "pass":
         reasons.append("Add a test assertion for the changed behavior.")
     if settings["require_issue"] and not re.search(r"(?:#|/issues/)\d+\b", clean(description)):
@@ -65,7 +81,7 @@ def decide(result, files, lines, description, settings, docs, verified=True):
     result.update(decision="BLOCKED" if reasons else "PASS",
                   blockers=reasons, minimum=settings["minimum"],
                   mode="diff" if verified else "estimate",
-                  change_type="documentation" if docs else "code" if files else "empty")
+                  change_type=kind)
     if reasons:
         result["verdict"] = "blocked by required checks"
     elif not verified:

@@ -8,6 +8,10 @@ from pathlib import Path
 
 from . import git
 
+AGENTS = {"codex": "~/.agents/skills", "claude": "~/.claude/skills",
+          "cursor": "~/.cursor/skills", "copilot": "~/.copilot/skills",
+          "gemini": "~/.gemini/skills", "windsurf": "~/.codeium/windsurf/skills"}
+
 
 def install(destination):
     source = Path(__file__).parent / "skill"
@@ -74,7 +78,10 @@ def run(argv):
     command = argv[0]
     parser = argparse.ArgumentParser(prog="mergeable " + command)
     if command == "init":
-        parser.add_argument("--target", default="~/.agents/skills", help="skills parent directory")
+        destination = parser.add_mutually_exclusive_group()
+        destination.add_argument("--target", help="skills parent directory")
+        destination.add_argument("--agent", choices=AGENTS, default="codex")
+        destination.add_argument("--list", action="store_true", help="show detected directories")
     elif command == "playground":
         parser.add_argument("--port", type=int, default=8765)
     else:
@@ -88,7 +95,12 @@ def run(argv):
         parser.add_argument("public", nargs="?", help="public GitHub owner/repo")
     args = parser.parse_args(argv[1:])
     if command == "init":
-        print(install(args.target))
+        if args.list:
+            for key, path in AGENTS.items():
+                parent = Path(path).expanduser().parent
+                print(key, path, "(parent found)" if parent.is_dir() else "")
+        else:
+            print(install(args.target or AGENTS[args.agent]))
     elif command == "policy":
         print(json.dumps(policy(args.repo, args.public), indent=2, ensure_ascii=False))
     elif command == "describe":

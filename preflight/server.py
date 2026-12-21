@@ -34,6 +34,26 @@ def build(root):
         """Draft a description with a file summary and template."""
         return describe(root, base)
 
+    @server.tool()
+    def mergeable_check_issue(repository: str, number: int) -> dict:
+        """Read public GitHub issue state, labels and assignment. No posting."""
+        import re
+        from .web import get
+        if not re.fullmatch(r"[\w-]+/[\w.-]+", repository) or number < 1:
+            raise ValueError("Expected owner/repo and a positive issue number")
+        item = get(f"{repository}/issues/{number}")
+        return dict(state=item["state"], is_pull_request="pull_request" in item,
+                    url=item["html_url"], assigned=bool(item["assignees"]),
+                    labels=[label["name"] for label in item["labels"]])
+
+    @server.tool()
+    def mergeable_test_evidence(base: str = "") -> dict:
+        """Inspect added assertions without running arbitrary test commands."""
+        cmd = git.diff(root, base)
+        paths = git.stats(root, cmd)[0]
+        tests = git.additions(root, cmd, [p for p in paths if mergeable.is_test_file(p)])
+        return {path: mergeable.analyze_test_content(path, text) for path, text in tests.items()}
+
     return server
 
 
