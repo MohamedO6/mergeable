@@ -103,7 +103,7 @@ def doctor(root=".", check_auth=False):
                        "detail": detail, "fix": fix})
 
     add("mergeable", "pass", f"version {mergeable.__version__} "
-        f"on {platform.system()} {platform.machine()}")
+        f"on {sys.platform}")
     if sys.version_info >= (3, 11):
         add("python", "pass", platform.python_version())
     else:
