@@ -18,7 +18,7 @@ just as importantly, when to stop and not open anything at all.
 
 ![mergeable demo: a slop PR scores 10/100 and is stopped, a clean PR scores 100/100, fake tests and skipped templates are caught, and real PRs are scored as-is](assets/demo.gif)
 
-*28-second demo — also as [MP4](assets/demo.mp4).*
+*32-second demo — also as [MP4](assets/demo.mp4).*
 
 Scored on real pull requests by this repo's author, exactly as the
 tool produced them ([full table and honest reading](examples/real-prs.md)):
