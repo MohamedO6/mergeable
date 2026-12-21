@@ -1,6 +1,6 @@
 {
   "name": "mergeable-preflight",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Node launcher for the Python 3.11+ Mergeable CLI",
   "license": "MIT",
   "repository": "github:MohamedO6/mergeable",

@@ -1,0 +1,35 @@
+name: Distribution artifacts
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install build twine
+      - run: python -m build
+      - run: python -m twine check dist/*
+      - run: python -m venv /tmp/mergeable-dist
+      - run: /tmp/mergeable-dist/bin/python -m pip install dist/*.whl
+      - run: cd /tmp && /tmp/mergeable-dist/bin/mergeable --version
+      - run: /tmp/mergeable-dist/bin/mergeable init --target /tmp/mergeable-skills
+      - run: npm pack --pack-destination dist
+      - run: |
+          mkdir /tmp/mergeable-npm
+          cd /tmp/mergeable-npm
+          npm install --offline "$GITHUB_WORKSPACE"/dist/*.tgz
+          ./node_modules/.bin/mergeable --version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mergeable-distributions
+          path: dist/
+          if-no-files-found: error
