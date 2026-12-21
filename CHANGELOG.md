@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 development
+## 0.3.0
 
 - Separate required checks from the score. Empty diffs and unfinished descriptions block submission.
 - Inspect added assertion lines at the selected revision. Skip unchanged tests and pure renames.
@@ -13,7 +13,7 @@
   assertions no longer count; keyword-stuffed descriptions no longer pass;
   deleted test files surface as warnings; dependency updates may move lockfiles.
 - Add `mergeable doctor` and `mergeable issue` commands.
-- Brand identity (M-check mark, banner, social preview, icons), README
+- Brand identity (CONVERGE mark, banner, social preview, icons), README
   redesign, governance files and naming/package research.
 
 ## 0.2.0
