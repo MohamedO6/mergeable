@@ -22,7 +22,10 @@ def clean(text):
 
 
 def config(root, ref=None, profile=None):
-    raw = tomllib.loads(read(root, ".mergeable.toml", ref) or "") if root else {}
+    content = read(root, ".pullflight.toml", ref) if root else None
+    if root and content is None:
+        content = read(root, ".mergeable.toml", ref)
+    raw = tomllib.loads(content or "")
     profile = profile or raw.pop("profile", "standard")
     raw.pop("profile", None)
     if profile not in ("strict", "standard", "relaxed"):
@@ -34,7 +37,7 @@ def config(root, ref=None, profile=None):
                   require_template=strict, max_files=0, max_lines=0)
     for key, value in raw.items():
         if key not in values or type(value) is not type(values[key]) or value < 0:
-            raise ValueError(f"Invalid .mergeable.toml option: {key}")
+            raise ValueError(f"Invalid .pullflight.toml option: {key}")
         values[key] = value
     if values["minimum"] > 100:
         raise ValueError("Minimum score must be between 0 and 100")

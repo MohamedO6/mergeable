@@ -5,11 +5,15 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import pullflight
 import mergeable
 from preflight import commands, web
 
 
 class Inspection(unittest.TestCase):
+    def test_legacy_module_alias(self):
+        self.assertIs(mergeable, pullflight)
+
     @patch("preflight.commands.shutil.which", return_value="/tools/git")
     @patch("preflight.commands.subprocess.run")
     def test_failed_version_probe_is_not_success(self, run, which):
@@ -24,7 +28,7 @@ class Inspection(unittest.TestCase):
     @patch("preflight.commands.subprocess.run")
     def test_doctor_local_and_invalid_config(self, run, version):
         with tempfile.TemporaryDirectory() as tmp:
-            (Path(tmp) / ".mergeable.toml").write_text("minimum=101\n")
+            (Path(tmp) / ".pullflight.toml").write_text("minimum=101\n")
             report = commands.doctor(tmp)
             self.assertFalse(report["ok"])
             self.assertFalse(any("auth" in call.args[0] for call in run.call_args_list))
@@ -47,7 +51,7 @@ class Inspection(unittest.TestCase):
     def test_reject_invalid_pr_refs(self):
         for ref in ("org/..#12", "org/repo/path#12", "https://github.com/o/r/pull/42oops", "0"):
             with self.subTest(ref=ref), self.assertRaises(ValueError):
-                mergeable.parse_pr_ref(ref)
+                pullflight.parse_pr_ref(ref)
 
     def test_policy_rejects_external_files(self):
         with tempfile.TemporaryDirectory() as tmp:

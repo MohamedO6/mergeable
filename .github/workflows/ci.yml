@@ -19,14 +19,14 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m pip install .
       - run: python -m unittest discover -s tests -v
-      - run: mergeable init --target installed-skills
-      - run: mergeable --version
+      - run: pullflight init --target installed-skills
+      - run: pullflight --version
       - name: Check Node launcher
         shell: bash
         run: |
-          launcher=mergeable
-          if [[ "$RUNNER_OS" == "Windows" ]]; then launcher=mergeable.cmd; fi
-          npx --offline --yes --package=. "$launcher" --version | grep -F "$(python mergeable.py --version)"
+          launcher=pullflight
+          if [[ "$RUNNER_OS" == "Windows" ]]; then launcher=pullflight.cmd; fi
+          npx --offline --yes --package=. "$launcher" --version | grep -F "$(python pullflight.py --version)"
   mcp:
     runs-on: ubuntu-latest
     steps:
@@ -37,7 +37,7 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m pip install ".[mcp]" coverage
-      - run: python -m coverage run --branch --source=mergeable,preflight -m unittest discover -s tests
+      - run: python -m coverage run --branch --source=pullflight,preflight -m unittest discover -s tests
       - run: python -m coverage report -m
   replay:
     runs-on: ubuntu-latest
@@ -51,7 +51,7 @@ jobs:
       - run: docker pull python:3.11-slim
       - run: python -m unittest discover -s tests -p test_replay.py -v
         env:
-          MERGEABLE_TEST_DOCKER: '1'
+          PULLFLIGHT_TEST_DOCKER: '1'
   preflight:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest

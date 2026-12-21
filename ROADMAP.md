@@ -9,7 +9,7 @@ Nothing here is a release date commitment.
   numeric score; empty diffs and unfinished descriptions block.
 - Added-assertion inspection (Python AST + cross-language patterns),
   deleted-test warnings, PR-template compliance.
-- Repository profiles (`.mergeable.toml`), change-kind gates
+- Repository profiles (`.pullflight.toml`), change-kind gates
   (bugfix, feature, performance, refactor, dependency).
 - CLI: `check`, `policy`, `issue`, `describe`, `init`, `verify`,
   `doctor`, `mcp`, `playground`; JSON and Markdown reports.
@@ -26,7 +26,7 @@ Nothing here is a release date commitment.
 
 ## Next
 
-- Publish `mergeable-preflight` to PyPI and npm so installation is
+- Publish `pullflight` to PyPI and npm so installation is
   one command (`uvx`, `pipx`, `npx`) instead of a checkout.
 - GitHub Action Marketplace listing with versioned tags.
 - Manually label a stratified subset of the expanded 1,000-PR sample before making accuracy claims.

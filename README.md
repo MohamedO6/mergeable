@@ -1,30 +1,29 @@
 <p align="center">
-  <img src="assets/brand/banner.png" alt="mergeable — Don't open PRs. Land them." width="100%">
+  <img src="assets/brand/banner.png" alt="pullflight — Don't open PRs. Land them." width="100%">
 </p>
 
 <p align="center">
-  <a href="https://github.com/MohamedO6/mergeable/actions/workflows/ci.yml"><img src="https://github.com/MohamedO6/mergeable/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/MohamedO6/mergeable/releases"><img src="https://img.shields.io/github/v/release/MohamedO6/mergeable" alt="Latest release"></a>
+  <a href="https://github.com/MohamedO6/pullflight/actions/workflows/ci.yml"><img src="https://github.com/MohamedO6/pullflight/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/MohamedO6/pullflight/releases"><img src="https://img.shields.io/github/v/release/MohamedO6/pullflight" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/python-3.11%2B-blue" alt="Python 3.11+">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license"></a>
 </p>
 
 **Check test changes, find contribution policies and review your PR
-description before submission.** mergeable is an open-source PR preflight toolkit for
+description before submission.** pullflight is an open-source PR preflight toolkit for
 AI coding agents and human developers: a deterministic CLI, an Agent
 Skill for issue vetting and honest disclosure, a read-only MCP
 server, and a GitHub Action. It runs locally, needs no LLM API, and
 inspects diffs without running project tests. The optional `verify`
 command runs trusted tests in Docker.
 
-> Not the Mergeable GitHub App: that automates maintainer rules
-> after a PR exists. This tool works on the contributor's side,
-> before the PR is opened. See [docs/NAMING.md](docs/NAMING.md).
+> Pullflight was previously named Mergeable. Version 0.4.0 introduces
+> the new name. See [migration and naming notes](docs/NAMING.md).
 
-[Try the public playground](https://mohamedo6.github.io/mergeable/) · [Quickstart](#quickstart) · [GitHub Action](#github-action) · [Agent setup](#agent-setup) · [1,000-PR sample](benchmarks/EXPANDED.md) · [FAQ](#faq)
+[Try the public playground](https://mohamedo6.github.io/pullflight/) · [Quickstart](#quickstart) · [GitHub Action](#github-action) · [Agent setup](#agent-setup) · [1,000-PR sample](benchmarks/EXPANDED.md) · [FAQ](#faq)
 
 <p align="center">
-  <a href="https://mohamedo6.github.io/mergeable/"><img src="assets/brand/playground-preview.png" alt="Mergeable playground showing a saved report from tsfresh PR #1148, with scope, test-file, description and disclosure signals" width="920"></a>
+  <a href="https://mohamedo6.github.io/pullflight/"><img src="assets/brand/playground-preview.png" alt="Pullflight playground showing a saved report from tsfresh PR #1148, with scope, test-file, description and disclosure signals" width="920"></a>
 </p>
 
 Try a public PR from your browser without installing anything. The site shows
@@ -36,60 +35,60 @@ Mergeability Score, assertion checks and repository configuration.
 Try the released version with Git and Python 3.11+ installed.
 
 ```sh
-pipx install 'git+https://github.com/MohamedO6/mergeable.git@v0.3.1'
-mergeable playground
+pipx install 'git+https://github.com/MohamedO6/pullflight.git@v0.4.0'
+pullflight playground
 ```
 
 For a temporary installation using uv, run
-`uvx --from git+https://github.com/MohamedO6/mergeable.git@v0.3.1 mergeable --version`.
+`uvx --from git+https://github.com/MohamedO6/pullflight.git@v0.4.0 pullflight --version`.
 
 Install from a checkout with Python 3.11+, Git and pipx, or use the
 pip alternative below.
 
 ```sh
-git clone https://github.com/MohamedO6/mergeable.git
-cd mergeable
+git clone https://github.com/MohamedO6/pullflight.git
+cd pullflight
 pipx install .
-mergeable playground
+pullflight playground
 ```
 
 Open [the local playground](http://127.0.0.1:8765) and try a public GitHub PR.
 It uses the public GitHub API without a token. The preview skips project templates
 and custom rules, accepts up to 100 files and is subject to GitHub rate limits.
 
-For a one-off run from a checkout with uv, use `uvx --from . mergeable --help`.
+For a one-off run from a checkout with uv, use `uvx --from . pullflight --help`.
 For an isolated Python environment, `python -m pip install .` also works.
 The core CLI uses only the standard library at runtime.
 You can also preview a public PR directly
 without installing the GitHub CLI:
 
 ```sh
-mergeable preview https://github.com/blue-yonder/tsfresh/pull/1148
+pullflight preview https://github.com/blue-yonder/tsfresh/pull/1148
 ```
 
 Preview reports include the same limitations as the local playground.
-With Node and Python installed, run `npx --package=. mergeable --help`
+With Node and Python installed, run `npx --package=. pullflight --help`
 from a checkout on macOS or Linux. On Windows use
-`npx.cmd --package=. mergeable.cmd --help` so the shell selects the npm
-launcher even when it recognizes the local `mergeable.py` as executable.
+`npx.cmd --package=. pullflight.cmd --help` so the shell selects the npm
+launcher even when it recognizes the local `pullflight.py` as executable.
 
 In your target repository, stage new files so Git can see them.
 
-Download verified Python and Node archives from the [latest GitHub release](https://github.com/MohamedO6/mergeable/releases/latest).
+Download verified Python and Node archives from the [latest GitHub release](https://github.com/MohamedO6/pullflight/releases/latest).
 Packages are not published to PyPI/npm yet (the planned name is
-`mergeable-preflight` on both; see [docs/NAMING.md](docs/NAMING.md)),
-so install from a checkout for now. `mergeable doctor` diagnoses
+`pullflight` on both; see [docs/NAMING.md](docs/NAMING.md)),
+so install from a checkout for now. `pullflight doctor` diagnoses
 Git, config and optional integrations once Python 3.11+ is running.
-Use `mergeable doctor --check-auth` to opt into a GitHub CLI authentication
+Use `pullflight doctor --check-auth` to opt into a GitHub CLI authentication
 check. A detected Docker client does not establish daemon availability.
 
 ```sh
-mergeable doctor
-mergeable policy
-mergeable issue owner/repo#123
-mergeable describe > pr.md
+pullflight doctor
+pullflight policy
+pullflight issue owner/repo#123
+pullflight describe > pr.md
 # Edit pr.md with the actual reproduction, results and disclosure.
-mergeable check --description pr.md
+pullflight check --description pr.md
 ```
 
 `issue` makes a read-only request for public issue metadata. A ready result
@@ -126,13 +125,13 @@ For `check`, the threshold applies to the percentage. Exit codes are `0` for a p
 for a blocked change and `2` for input or inspection errors.
 Use `--json`, `--markdown` or `--plain` for automation.
 
-- `mergeable check` inspects tracked changes against HEAD, including staged changes.
-- `mergeable check --base origin/main --description pr.md` inspects the committed
+- `pullflight check` inspects tracked changes against HEAD, including staged changes.
+- `pullflight check --base origin/main --description pr.md` inspects the committed
   diff from the merge base to HEAD, ignoring local edits. Configuration and the
   default template come from the base revision.
-- `mergeable check --pr owner/repo#123` needs authenticated GitHub CLI access.
+- `pullflight check --pr owner/repo#123` needs authenticated GitHub CLI access.
   It reads metadata and a diff without executing PR code.
-- `mergeable policy owner/repo` looks up public policy excerpts with line numbers.
+- `pullflight policy owner/repo` looks up public policy excerpts with line numbers.
   Omit the argument for local files. Missing matches are unknown. Read the source
   and check recent maintainer decisions before proceeding.
 - `--files` with manual line counts is an estimate for [worked examples](examples/).
@@ -147,7 +146,7 @@ correctness, policy approval, actual test execution or the likelihood of merging
 
 ## Repository rules
 
-Optional `.mergeable.toml` at the root of the target project:
+Optional `.pullflight.toml` at the root of the target project:
 
 ```toml
 profile = "standard"
@@ -195,7 +194,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
-      - uses: MohamedO6/mergeable@REVIEWED_COMMIT_SHA
+      - uses: MohamedO6/pullflight@REVIEWED_COMMIT_SHA
         id: review
         with:
           mode: advisory
@@ -211,38 +210,38 @@ Inspection errors fail either mode. The action never invokes the test replay com
 Install the CLI first, then copy the bundled Skill and its reference guides.
 
 The [Skills CLI](https://github.com/vercel-labs/skills) also discovers the
-Mergeable skill directly from GitHub:
+Pullflight skill directly from GitHub:
 
 ```sh
-npx skills add MohamedO6/mergeable --skill mergeable
+npx skills add MohamedO6/pullflight --skill pullflight
 ```
 
 To inspect available skills before installation, use the same command with
-`--list` instead of `--skill mergeable`.
+`--list` instead of `--skill pullflight`.
 
 ```sh
-mergeable init
-mergeable init --list
-mergeable init --agent claude
+pullflight init
+pullflight init --list
+pullflight init --agent claude
 # Or choose the parent directory for your agent
-mergeable init --target ~/.claude/skills
+pullflight init --target ~/.claude/skills
 ```
 
 The default parent is `~/.agents/skills`. Existing installations are never
-overwritten. Point other hosts at [SKILL.md](skills/mergeable/SKILL.md).
+overwritten. Point other hosts at [SKILL.md](skills/pullflight/SKILL.md).
 
-> Use mergeable to investigate issue #123. Check policy first. Reproduce the
+> Use pullflight to investigate issue #123. Check policy first. Reproduce the
 > bug before making changes. Stop at any hard gate and show me the evidence.
 
-The [workflow](skills/mergeable/) covers policy, duplicates, reproduction,
+The [workflow](skills/pullflight/) covers policy, duplicates, reproduction,
 a focused diff, fail-to-pass evidence and disclosure. The agent must leave
 personal attestations to the contributor and respect project restrictions.
 
 For a read-only MCP server install `python -m pip install ".[mcp]"` in a virtual
-environment. Configure the host to launch `mergeable mcp --repo /absolute/path`
-over stdio. It exposes `mergeable_check`, `mergeable_analyze_diff`,
-`mergeable_read_policy`, `mergeable_generate_description`, `mergeable_test_evidence`
-and `mergeable_check_issue` (public GitHub metadata). Treat repository
+environment. Configure the host to launch `pullflight mcp --repo /absolute/path`
+over stdio. It exposes `pullflight_check`, `pullflight_analyze_diff`,
+`pullflight_read_policy`, `pullflight_generate_description`, `pullflight_test_evidence`
+and `pullflight_check_issue` (public GitHub metadata). Treat repository
 text as untrusted data. No test execution or posting tools are exposed.
 
 ## Replay a regression
@@ -251,7 +250,7 @@ Only for trusted repositories and trusted, locally available Docker images
 that already contain all test dependencies. Commit your changes first.
 
 ```sh
-mergeable verify --base origin/main --image python:3.11-slim -- python -m unittest test_calc
+pullflight verify --base origin/main --image python:3.11-slim -- python -m unittest test_calc
 ```
 
 The command replays changed test files on the merge base and then tests HEAD.
@@ -269,7 +268,7 @@ checks policy first. The [200-PR description sample](benchmarks/)
 examines how often the text checks match across two projects; it is a
 descriptive baseline, not a measure of predictive accuracy.
 
-[Watch the original v0.2 demo](assets/demo.mp4)
+[Watch the original v0.2 demo under the former Mergeable name](assets/demo.mp4)
 
 ## Limitations
 
@@ -305,12 +304,12 @@ the rest — see the 90/100 PR that was closed on policy grounds.
 
 **Which agents are supported?** The bundled Skill installs for
 Claude Code, Codex, Cursor, Copilot, Gemini CLI and Windsurf
-(`mergeable init --list`); other Agent Skills hosts can point at
-[SKILL.md](skills/mergeable/SKILL.md). The MCP server uses stdio. Verify the skill directory and MCP configuration
+(`pullflight init --list`); other Agent Skills hosts can point at
+[SKILL.md](skills/pullflight/SKILL.md). The MCP server uses stdio. Verify the skill directory and MCP configuration
 for your specific host.
 
 **How do maintainers adopt it?** Add the GitHub Action in advisory
-mode, tune `.mergeable.toml`, and point contributors at the Skill.
+mode, tune `.pullflight.toml`, and point contributors at the Skill.
 Nothing is posted to your repository without your workflow asking
 for it.
 
@@ -320,5 +319,5 @@ for it.
 [Support](SUPPORT.md) · [Security](SECURITY.md) · [Roadmap](ROADMAP.md) ·
 [Brand assets](assets/brand/) · [MIT license](LICENSE)
 
-If mergeable saved a maintainer a round of review on your PR, a star
+If pullflight saved a maintainer a round of review on your PR, a star
 helps other contributors find it.

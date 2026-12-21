@@ -138,7 +138,7 @@ $("share").onclick = () => {
   copyText(url.href, $("share"));
 };
 $("download").onclick = () => {
-  let content = "# Mergeable metadata preview\n\n" + source + "\n\n" +
+  let content = "# Pullflight metadata preview\n\n" + source + "\n\n" +
     report.decision + " · " + report.score_percent + "%\n\n";
   if (captured) content += "Captured: " + captured + "\n\n";
   content += report.checks.map(c => "- " + c.name + ": " + c.points + "/" + c.max_points + " — " + c.detail).join("\n");
@@ -146,7 +146,7 @@ $("download").onclick = () => {
   const url = URL.createObjectURL(new Blob([content], {type: "text/markdown"}));
   const link = document.createElement("a");
   link.href = url;
-  link.download = "mergeable-report.md";
+  link.download = "pullflight-report.md";
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };

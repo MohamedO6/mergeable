@@ -20,8 +20,8 @@ AGENTS = {"codex": "~/.agents/skills", "claude": "~/.claude/skills",
 def install(destination):
     source = Path(__file__).parent / "skill"
     if not source.is_dir():
-        source = Path(__file__).resolve().parents[1] / "skills" / "mergeable"
-    target = Path(destination).expanduser() / "mergeable"
+        source = Path(__file__).resolve().parents[1] / "skills" / "pullflight"
+    target = Path(destination).expanduser() / "pullflight"
     if target.exists():
         raise ValueError(f"{target} already exists. Choose a new target or back it up first.")
     shutil.copytree(source, target, ignore=shutil.ignore_patterns("__pycache__", "*.py"))
@@ -66,11 +66,11 @@ def policy(root, public=None):
 
 
 def describe(root, base):
-    import mergeable
+    import pullflight
     files, added, deleted = git.stats(root, git.diff(root, base))
     if not files:
         raise ValueError("No tracked changes to describe")
-    template = mergeable.find_pr_template(root)
+    template = pullflight.find_pr_template(root)
     content = git.read(root, template.relative_to(root)) if template else None
     if not content:
         content = "## Summary\n\n[TODO]\n\n## Reproduction\n\n[TODO]\n\n## Evidence\n\n[TODO]\n\n## AI disclosure\n\n[TODO]"
@@ -95,14 +95,14 @@ def _tool_version(name, args=("--version",)):
 def doctor(root=".", check_auth=False):
     """Diagnose installation and environment. Read-only; no network
     except an optional `gh auth status` check when explicitly requested."""
-    import mergeable
+    import pullflight
     checks = []
 
     def add(name, status, detail, fix=""):
         checks.append({"name": name, "status": status,
                        "detail": detail, "fix": fix})
 
-    add("mergeable", "pass", f"version {mergeable.__version__} "
+    add("pullflight", "pass", f"version {pullflight.__version__} "
         f"on {sys.platform}")
     if sys.version_info >= (3, 11):
         add("python", "pass", platform.python_version())
@@ -114,22 +114,24 @@ def doctor(root=".", check_auth=False):
         add("git", "pass", git_version)
     else:
         add("git", "fail", "not found or version check failed",
-            "Install Git; mergeable reads diffs from it.")
+            "Install Git; pullflight reads diffs from it.")
     root = Path(root)
     if (root / ".git").exists():
         add("repository", "pass", f"{root.resolve()} is a Git checkout")
     else:
         add("repository", "warn", f"{root.resolve()} has no .git directory",
             "Run check/policy inside the target repository checkout.")
-    config = root / ".mergeable.toml"
+    config = root / ".pullflight.toml"
+    if not config.is_file() and (root / ".mergeable.toml").is_file():
+        config = root / ".mergeable.toml"
     if config.is_file():
         try:
             rules.config(str(root))
-            add("config", "pass", ".mergeable.toml parses and validates")
+            add("config", "pass", f"{config.name} parses and validates")
         except (OSError, ValueError) as exc:
-            add("config", "fail", str(exc), "Fix .mergeable.toml.")
+            add("config", "fail", str(exc), f"Fix {config.name}.")
     else:
-        add("config", "pass", "no .mergeable.toml; standard profile applies")
+        add("config", "pass", "no .pullflight.toml; standard profile applies")
     gh_version = _tool_version("gh")
     if gh_version and not check_auth:
         add("gh", "pass", gh_version + " (authentication not checked)")
@@ -153,11 +155,11 @@ def doctor(root=".", check_auth=False):
         add(name, "pass" if version else "warn",
             version or f"not found (optional, for {purpose})")
     installed = [key for key, path in AGENTS.items()
-                 if (Path(path).expanduser() / "mergeable" / "SKILL.md").is_file()]
+                 if (Path(path).expanduser() / "pullflight" / "SKILL.md").is_file()]
     add("agent skill", "pass" if installed else "warn",
         "installed for: " + ", ".join(installed) if installed
         else "not installed for any known agent",
-        "" if installed else "Run `mergeable init` or `mergeable init --list`.")
+        "" if installed else "Run `pullflight init` or `pullflight init --list`.")
     try:
         mcp_found = find_spec("mcp") is not None
     except (ImportError, ValueError):
@@ -166,7 +168,7 @@ def doctor(root=".", check_auth=False):
         add("mcp extra", "pass", "mcp package detected")
     else:
         add("mcp extra", "warn", "not installed (optional)",
-            'Install with: python -m pip install "mergeable-preflight[mcp]" '
+            'Install with: python -m pip install "pullflight[mcp]" '
             "once published, or from a checkout.")
     ok = all(c["status"] != "fail" for c in checks)
     return {"ok": ok, "checks": checks}
@@ -217,7 +219,7 @@ def issue_report(repository, number, fetch=None):
 
 def run(argv):
     command = argv[0]
-    parser = argparse.ArgumentParser(prog="mergeable " + command)
+    parser = argparse.ArgumentParser(prog="pullflight " + command)
     if command == "init":
         destination = parser.add_mutually_exclusive_group()
         destination.add_argument("--target", help="skills parent directory")
@@ -266,10 +268,10 @@ def run(argv):
         from .web import serve
         serve(args.port)
     elif command == "preview":
-        import mergeable
+        import pullflight
         from .web import analyze
         report = analyze(args.url)
-        print(json.dumps(report, indent=2) if args.json else mergeable.format_text(report))
+        print(json.dumps(report, indent=2) if args.json else pullflight.format_text(report))
         return int(report["decision"] == "BLOCKED")
     elif command == "doctor":
         report = doctor(args.repo, args.check_auth)

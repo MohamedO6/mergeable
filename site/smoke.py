@@ -20,7 +20,7 @@ if __name__ == "__main__":
                {"filename": "test_calc.py", "status": "added", "additions": 1, "patch": "+assert calc() == 2"}]
     try:
         with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(channel=os.getenv("MERGEABLE_TEST_BROWSER") or None)
+            browser = playwright.chromium.launch(channel=os.getenv("PULLFLIGHT_TEST_BROWSER") or None)
             page = browser.new_page(viewport={"width": 1440, "height": 900},
                                     permissions=["clipboard-read", "clipboard-write"])
             page.context.route("https://api.github.com/**", lambda route: route.fulfill(
@@ -44,7 +44,7 @@ if __name__ == "__main__":
             assert page.locator("#checks .check").count() == 5
             with page.expect_download() as download:
                 page.locator("#download").click()
-            assert download.value.suggested_filename == "mergeable-report.md"
+            assert download.value.suggested_filename == "pullflight-report.md"
             page.locator("#share").click()
             assert "pr=" in page.evaluate("navigator.clipboard.readText()")
             page.locator("#copy").click()

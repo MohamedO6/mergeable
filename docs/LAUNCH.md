@@ -2,14 +2,14 @@
 
 ## Public links
 
-- [Mergeable](https://github.com/MohamedO6/mergeable)
-- [Browser playground](https://mohamedo6.github.io/mergeable/)
-- [v0.3.1](https://github.com/MohamedO6/mergeable/releases/tag/v0.3.1)
+- [Pullflight](https://github.com/MohamedO6/pullflight)
+- [Browser playground](https://mohamedo6.github.io/pullflight/)
+- [v0.4.0](https://github.com/MohamedO6/pullflight/releases/tag/v0.4.0)
 - [1,000-PR description signal sample](../benchmarks/EXPANDED.md)
 
 ## Show HN draft
 
-**Show HN: Mergeable – PR preflight for AI agents and open-source contributors**
+**Show HN: Pullflight – PR preflight for AI agents and open-source contributors**
 
 I built an MIT-licensed toolkit that checks a PR before submission. It gives
 contributors and coding agents a checklist for scope, changed assertions,
@@ -18,7 +18,7 @@ descriptions, PR templates and repository policies.
 The CLI runs without an LLM API. It includes a Skill, a read-only MCP server,
 an advisory GitHub Action and opt-in Docker regression replay.
 
-Try the public playground: https://mohamedo6.github.io/mergeable/
+Try the public playground: https://mohamedo6.github.io/pullflight/
 
 I also collected description signals from 1,000 closed PRs in ten projects.
 This is a descriptive sample, and I am looking for maintainers' feedback on
@@ -28,11 +28,11 @@ false positives, missing checks and rules that should vary by project.
 
 Don't open PRs. Land them.
 
-Mergeable is an open-source PR preflight toolkit for coding agents and human
+Pullflight is an open-source PR preflight toolkit for coding agents and human
 contributors. Inspect a public PR in your browser, or install the CLI to
 check changed assertions, scope and descriptions locally.
 
-Try it: https://mohamedo6.github.io/mergeable/
+Try it: https://mohamedo6.github.io/pullflight/
 
 ## First-week feedback
 

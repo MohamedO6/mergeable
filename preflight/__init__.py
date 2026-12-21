@@ -1,1 +1,1 @@
-"""Repository inspection and reporting for mergeable."""
+"""Repository inspection and reporting for pullflight."""

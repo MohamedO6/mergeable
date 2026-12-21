@@ -1,5 +1,5 @@
 <!--
-mergeable PR description template.
+pullflight PR description template.
 Delete the comments, fill every section with real output from real runs.
 If a section does not apply, say why instead of deleting it silently.
 -->

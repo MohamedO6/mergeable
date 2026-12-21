@@ -1,4 +1,4 @@
-name: Mergeable PR preflight
+name: Pullflight PR preflight
 description: Check a PR diff and description without running its code
 inputs:
   mode:

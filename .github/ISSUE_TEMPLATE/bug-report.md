@@ -6,7 +6,7 @@ labels: bug
 
 ## Command and version
 
-<!-- Output of `mergeable --version` and `mergeable doctor`, plus the exact command. -->
+<!-- Output of `pullflight --version` and `pullflight doctor`, plus the exact command. -->
 
 ## What happened
 

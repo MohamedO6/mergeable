@@ -1,6 +1,6 @@
 # Publishing the package
 
-The [GitHub release](https://github.com/MohamedO6/mergeable/releases/latest)
+The [GitHub release](https://github.com/MohamedO6/pullflight/releases/latest)
 already provides the wheel, source distribution and npm archive. Install
 directly from the Git tag while registry publication is pending.
 
@@ -8,25 +8,25 @@ directly from the Git tag while registry publication is pending.
 
 Use [PyPI trusted publishing](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/).
 For a new project, create a pending publisher from the authenticated PyPI account.
-Recheck the availability of `mergeable-preflight`.
+Recheck the availability of `pullflight`.
 
 | Setting | Value |
 | --- | --- |
 | Owner | MohamedO6 |
-| Repository | mergeable |
+| Repository | pullflight |
 | Workflow | publish.yml |
 | Environment | pypi |
 
 After setup, manually dispatch the **Publish existing release** workflow
 on main with the reviewed release tag and registry `pypi` in the
-[Actions tab](https://github.com/MohamedO6/mergeable/actions).
+[Actions tab](https://github.com/MohamedO6/pullflight/actions).
 
 ## npm
 
 Recheck the package name in the [npm registry](https://www.npmjs.com/).
 For a first release, an authenticated maintainer may need to publish the
 reviewed npm archive directly. Download it from the GitHub release and
-run `npm publish mergeable-preflight-0.3.1.tgz --access public`.
+run `npm publish pullflight-0.4.0.tgz --access public`.
 
 For releases after npm trusted publishing is configured, see the
 [official npm instructions](https://docs.npmjs.com/trusted-publishers/).

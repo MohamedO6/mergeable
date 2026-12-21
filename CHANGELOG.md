@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+- New project name: Pullflight. The repository, CLI, package name, Skill,
+  website and new MCP tool names now use Pullflight.
+- Keep the former `mergeable` executable and Python import as compatibility
+  aliases. Read `.mergeable.toml` when `.pullflight.toml` is absent.
+- Retain the existing preflight checks and reports. See [naming and migration](docs/NAMING.md).
+
 ## 0.3.1
 
 - Recognize compound constant expressions and statically false branches in Python.

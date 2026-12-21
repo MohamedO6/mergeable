@@ -1,6 +1,6 @@
 # Code of Conduct
 
-mergeable exists to make open-source contribution kinder to
+pullflight exists to make open-source contribution kinder to
 maintainers and contributors alike. The same standard applies here.
 
 - Be respectful and specific. Critique code and ideas, not people.

@@ -1,9 +1,9 @@
 ---
-name: mergeable
+name: pullflight
 description: Prepare pull requests that maintainers actually merge. Use when contributing to an open-source repository, fixing a GitHub issue, or opening a PR — enforces a policy gate, issue vetting, reproduction before fixing, minimal diffs, fail-to-pass test evidence, honest AI disclosure, and a pre-submit Mergeability Score. Stops instead of opening drive-by or policy-violating PRs.
 ---
 
-# mergeable — Don't open PRs. Land them.
+# pullflight — Don't open PRs. Land them.
 
 You are preparing a contribution to someone else's project. The maintainer
 owes you nothing: not a review, not a reply, not a merge. Your job is to
@@ -81,9 +81,9 @@ have to find it one path at a time. → `references/maintainer-communication.md`
 
 ### 7. Mergeability Score gate
 Run the installed CLI from the target checkout. Use
-`mergeable check --description pr.md` for tracked edits (stage new files)
+`pullflight check --description pr.md` for tracked edits (stage new files)
 or add `--base origin/main` for committed changes. Use the actual base
-branch. If the command is unavailable, install from the mergeable project
+branch. If the command is unavailable, install from the pullflight project
 as documented in its README. Never guess a score.
 Stop on BLOCKED, errors or unmet policy requirements. Inspect each warning.
 A passing score only describes the diff and description. Confirm the test
@@ -95,7 +95,7 @@ output and all required disclosures with the contributor.
 - Recheck the live PR before reporting a fix as outstanding — trackers
   and notifications lag work already pushed and answered.
 - Recheck mergeability before pushing a conflict fix; GitHub recomputes
-  it asynchronously and a "conflicting" PR can become mergeable on its
+  it asynchronously and a "conflicting" PR can become pullflight on its
   own. Resolve narrow conflicts with a single commit touching only the
   conflicted files instead of rebasing.
 - Batch routine updates. Report merges, approvals, closures, and

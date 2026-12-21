@@ -1,33 +1,51 @@
-# Naming and package-name research
+# Pullflight: naming and migration
 
-Checked 2026-12-21. Availability can change; re-check before publishing.
+## Why the name changed
 
-## The conflict
+The original name, Mergeable, conflicts with an established [GitHub automation app](https://github.com/apps/mergeable) and a [PR inbox product](https://www.usemergeable.dev/). Pullflight combines pull requests and preflight, matching the contributor-side workflow and the tagline "Don't open PRs. Land them."
 
-**Mergeable** is also an established GitHub automation project
-([mergeability/mergeable](https://github.com/mergeability/mergeable),
-an AGPL-3.0 [GitHub App](https://github.com/apps/mergeable)) that enforces PR/issue conventions for
-maintainers. This
-project is different in kind: a **contributor-side, pre-submission**
-preflight toolkit (CLI + Agent Skill + MCP + Action) that runs
-locally before a PR is opened. The README states this distinction
-explicitly so nobody installs the wrong tool.
+On 2026-12-22, a practical name search found:
 
-Renaming the repository is the maintainer's decision and has not
-been done. The tagline and positioning carry the differentiation:
-"Don't open PRs. Land them."
+- No PyPI or npm distribution named `pullflight` (both returned HTTP 404).
+- No public repository at `MohamedO6/pullflight` before the rename.
+- One GitHub repository matching the search `pullflight in:name`: [RAZERZ/PullFlightData](https://github.com/RAZERZ/PullFlightData), an aircraft-data application unrelated to PR tooling.
+- No GitHub App named `pullflight` returned by the public endpoint.
+- Web searches did not surface an exact-name developer product.
 
-## Package names (checked, nothing published)
+Availability can change. Recheck immediately before publishing. This is a practical product-name review, and does not establish trademark rights.
 
-| Registry | `mergeable` | `mergeable-preflight` |
-| --- | --- | --- |
-| PyPI | No distribution found (appears available; may still be reserved or blocked) | No distribution found (appears available) |
-| npm | **Taken** (pelias, v0.0.0, object-merge utility) | Not found (appears available) |
+## Current names
 
-Decision: publish as **`mergeable-preflight`** on both registries so
-the install name is identical everywhere (`uvx --from mergeable-preflight mergeable`,
-`pipx install mergeable-preflight`, `npx mergeable-preflight`), while
-the command itself stays `mergeable`. `pyproject.toml` and
-`package.json` already use this name. Publishing itself requires the
-maintainer's explicit go-ahead and registry accounts; no package has
-been published yet, and the README says so.
+| Surface | Name |
+| --- | --- |
+| Brand | Pullflight |
+| Repository | [MohamedO6/pullflight](https://github.com/MohamedO6/pullflight) |
+| Website | [Pullflight playground](https://mohamedo6.github.io/pullflight/) |
+| PyPI and npm | `pullflight` (registry publishing pending) |
+| CLI and Skill | `pullflight` |
+| MCP server | `pullflight`, tools prefixed with `pullflight_` |
+| Repository config | `.pullflight.toml` |
+
+## Upgrade from Mergeable 0.3.x
+
+Install version 0.4.0 from the new GitHub release:
+
+```sh
+pipx install git+https://github.com/MohamedO6/pullflight.git@v0.4.0
+pullflight --version
+pullflight init
+```
+
+If you have the former pipx installation `mergeable-preflight`, uninstall it first to prevent executable-name conflicts. Install the new Skill and retire the old one from your agent's configured skill directory.
+
+The `mergeable` entry point and Python import remain supported by the new distribution for compatibility. The new configuration filename takes precedence. When absent, `.mergeable.toml` is read. Existing MCP configurations need to use `pullflight mcp` and the new tool names.
+
+GitHub redirects the old repository URL and Git operations. Update your local remote if needed:
+
+```sh
+git remote set-url origin https://github.com/MohamedO6/pullflight.git
+```
+
+GitHub does not redirect old Action references or project Pages URLs after a repository rename. Update workflow `uses:` references to `MohamedO6/pullflight@<reviewed-version>`, and replace old playground links. See [GitHub's repository rename behavior](https://docs.github.com/en/repositories/creating-and-managing-repositories/renaming-a-repository).
+
+Historical releases retain their original names and assets.

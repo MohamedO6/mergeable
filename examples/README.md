@@ -1,13 +1,13 @@
 # Examples
 
-Two PR descriptions, scored by the `mergeable.py` CLI from the
+Two PR descriptions, scored by the `pullflight.py` CLI from the
 repository root. Both are invented for illustration — the point is the
 contrast in shape, not the specific bug.
 
-## The mergeable one — 100/100
+## The pullflight one — 100/100
 
 ```bash
-python3 mergeable.py \
+python3 pullflight.py \
   --description examples/good-pr.md \
   --files src/config.py,tests/test_config.py \
   --additions 18 --deletions 4
@@ -20,7 +20,7 @@ this in minutes.
 ## The slop one — 10/100
 
 ```bash
-python3 mergeable.py \
+python3 pullflight.py \
   --description examples/slop-pr.md \
   --files src/a.py,src/b.py,src/c.py,src/d.py,package-lock.json,dist/bundle.min.js,README.md,.github/workflows/ci.yml \
   --additions 2400 --deletions 1800
@@ -36,9 +36,9 @@ says so before a maintainer has to (exit code 1).
 
 ```bash
 # From inside your clone, before opening the PR:
-python3 /path/to/mergeable.py --repo . --description pr-description.md
+python3 /path/to/pullflight.py --repo . --description pr-description.md
 
 # Or against the branch you are about to push:
-python3 /path/to/mergeable.py --repo . --base origin/main \
+python3 /path/to/pullflight.py --repo . --base origin/main \
   --description pr-description.md --json
 ```

@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.request import urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from mergeable import check_description
+from pullflight import check_description
 
 
 def collect(repo):

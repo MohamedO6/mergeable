@@ -1,4 +1,4 @@
-# mergeable brand assets
+# pullflight brand assets
 
 The mark is **CONVERGE**: two branches — violet for your branch, green
 for main — merge into one node and land on a single point. It is the
@@ -15,6 +15,7 @@ the same glyph set in a rounded tile.
 | `social-preview.png` | GitHub social preview, 1200×630 (upload in repo Settings → Social preview) |
 | `social-square.png` | Square social posts, 1080×1080 |
 | `terminal-card.png` | Terminal demo card, 1600×1000 |
+| `playground-preview.png` | Actual website screenshot |
 | `icon-512.png`, `icon-192.png` | App icons |
 | `favicon.ico` | 16/32/48 px favicon |
 
@@ -27,9 +28,12 @@ the same glyph set in a rounded tile.
 | Branch violet | `#7C5CFF` | Your branch |
 | Main green | `#12D67C` | Main, the merge node, pass states, tagline |
 | Slate | `#94A3B8` | Secondary text |
+| Lavender | `#EEECF6` | Website and promotional background |
+| UI violet | `#5A37D1` | Interactive accent |
 
-Typography: Inter for the wordmark and headlines, JetBrains Mono for
-terminal output. The wordmark is always lowercase `mergeable`.
+Typography: Space Grotesk for the wordmark and headlines, and system
+monospace for terminal output. The wordmark is always lowercase `pullflight`.
+Space Grotesk is distributed with its SIL Open Font License in `site/font-license.txt`.
 
 Clear space: keep at least the width of one branch stroke around the
 mark. Minimum size: 16 px. Do not recolour the branches, rotate the

@@ -1,9 +1,9 @@
 {
-  "name": "mergeable-preflight",
-  "version": "0.3.1",
-  "description": "Node launcher for the Python 3.11+ Mergeable CLI",
+  "name": "pullflight",
+  "version": "0.4.0",
+  "description": "Node launcher for the Python 3.11+ Pullflight CLI",
   "license": "MIT",
-  "repository": "github:MohamedO6/mergeable",
-  "bin": { "mergeable": "bin/mergeable.cjs" },
-  "files": ["bin", "mergeable.py", "preflight/*.py", "preflight/index.html", "skills/mergeable"]
+  "repository": "github:MohamedO6/pullflight",
+  "bin": { "pullflight": "bin/pullflight.cjs", "mergeable": "bin/pullflight.cjs" },
+  "files": ["bin", "pullflight.py", "mergeable.py", "preflight/*.py", "preflight/index.html", "skills/pullflight"]
 }

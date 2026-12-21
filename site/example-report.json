@@ -49,7 +49,7 @@
     ],
     "blockers": [],
     "warnings": [
-      "Browser metadata preview only. For assertion-level checks, repository configuration and full scoring, use the Mergeable CLI."
+      "Browser metadata preview only. For assertion-level checks, repository configuration and full scoring, use the Pullflight CLI."
     ]
   }
 }

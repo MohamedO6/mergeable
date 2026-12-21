@@ -52,7 +52,7 @@ class Replay(unittest.TestCase):
             verify(self.root, "HEAD~1", "python", ["python", "test_calc.py"], runner)
         self.assertEqual(calls[1:], [["docker", "rm", "-f", "a" * 64]])
 
-    @unittest.skipUnless(os.getenv("MERGEABLE_TEST_DOCKER"), "Requires Docker")
+    @unittest.skipUnless(os.getenv("PULLFLIGHT_TEST_DOCKER"), "Requires Docker")
     def test_container(self):
         report = verify(self.root, "HEAD~1", "python:3.11-slim", ["python", "test_calc.py"])
         self.assertTrue(report["fail_to_pass"])

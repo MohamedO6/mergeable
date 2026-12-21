@@ -65,20 +65,20 @@ class Integrations(unittest.TestCase):
         app = server.build(self.repo)
         async def inspect():
             tools = await app.list_tools()
-            expected = {"mergeable_check", "mergeable_read_policy", "mergeable_analyze_diff",
-                        "mergeable_generate_description", "mergeable_check_issue",
-                        "mergeable_test_evidence"}
+            expected = {"pullflight_check", "pullflight_read_policy", "pullflight_analyze_diff",
+                        "pullflight_generate_description", "pullflight_check_issue",
+                        "pullflight_test_evidence"}
             self.assertEqual({t.name for t in tools}, expected)
-            result = await app.call_tool("mergeable_check", {
+            result = await app.call_tool("pullflight_check", {
                 "description": self.description, "base": self.base})
             self.assertIn("PASS", str(result))
-            result = await app.call_tool("mergeable_test_evidence", {"base": self.base})
+            result = await app.call_tool("pullflight_test_evidence", {"base": self.base})
             self.assertIn("test_calc.py", str(result))
             self.assertIn('"real"', str(result))
         asyncio.run(inspect())
 
     def test_cli_installed_style_check(self):
-        result = subprocess.run([sys.executable, str(ROOT / "mergeable.py"), "check",
+        result = subprocess.run([sys.executable, str(ROOT / "pullflight.py"), "check",
                                  "--repo", str(self.repo), "--base", self.base, "--json"],
                                 capture_output=True, text=True, cwd=self.root)
         self.assertEqual(result.returncode, 1)
@@ -89,11 +89,11 @@ class Playground(unittest.TestCase):
     def test_cli_public_preview_uses_same_analyzer(self):
         import contextlib
         import io
-        import mergeable
+        import pullflight
         report = {"decision": "BLOCKED", "score": 60}
         with patch("preflight.web.analyze", return_value=report) as analyze:
             with contextlib.redirect_stdout(io.StringIO()) as output:
-                code = mergeable.main(["preview", "https://github.com/org/project/pull/1", "--json"])
+                code = pullflight.main(["preview", "https://github.com/org/project/pull/1", "--json"])
             self.assertEqual(code, 1)
             self.assertEqual(json.loads(output.getvalue()), report)
             analyze.assert_called_once_with("https://github.com/org/project/pull/1")
@@ -107,7 +107,7 @@ class Playground(unittest.TestCase):
         self.addCleanup(httpd.shutdown)
         url = f"http://127.0.0.1:{httpd.server_port}"
         with urlopen(url, timeout=5) as result:
-            self.assertIn(b"Mergeable", result.read())
+            self.assertIn(b"Pullflight", result.read())
         with patch("preflight.web.analyze", return_value={"score": 90}) as analyze:
             with urlopen(url + "/check?url=example", timeout=5) as response:
                 self.assertEqual(json.load(response)["score"], 90)

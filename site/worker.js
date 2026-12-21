@@ -33,7 +33,7 @@ function summarize(pr, files) {
   check("disclosure wording", /\b(ai[- ]assisted|ai[- ]generated|no ai was used|used (?:ai|copilot|chatgpt|codex)|written without ai)\b/i.test(body),
     "Checked for explicit AI-use wording.", "Follow the project's disclosure policy.");
   const count = checks.reduce((n, c) => n + c.points, 0);
-  const warnings = ["Browser metadata preview only. For assertion-level checks, repository configuration and full scoring, use the Mergeable CLI."];
+  const warnings = ["Browser metadata preview only. For assertion-level checks, repository configuration and full scoring, use the Pullflight CLI."];
   const deleted = files.filter(f => f.status === "removed" && testPath(f.filename));
   if (deleted.length) warnings.push("Deleted test files: " + deleted.map(f => f.filename).join(", "));
   return {decision: count + " of " + checks.length + " signals present", score_percent: Math.round(count / checks.length * 100),

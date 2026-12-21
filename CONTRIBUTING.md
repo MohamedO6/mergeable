@@ -1,7 +1,7 @@
-# Contributing to mergeable
+# Contributing to pullflight
 
 This project holds itself to its own standard. Contributions that
-follow the workflow in `skills/mergeable/SKILL.md` get reviewed first.
+follow the workflow in `skills/pullflight/SKILL.md` get reviewed first.
 
 - **One concern per PR.** Small, focused, with a test or a concrete
   example showing the improvement.

@@ -1,6 +1,6 @@
 import unittest
 
-import mergeable as m
+import pullflight as m
 
 
 class ReviewScoring(unittest.TestCase):

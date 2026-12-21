@@ -31,7 +31,7 @@ def analyze(url):
 
 def score_public_patch(data, entries):
     """Score already fetched public metadata, usable in Python or a browser runtime."""
-    import mergeable
+    import pullflight
     if data["changed_files"] > 100:
         raise ValueError("For more than 100 files use the CLI")
     if len(entries) != data["changed_files"]:
@@ -40,19 +40,19 @@ def score_public_patch(data, entries):
     tests = {}
     for entry in entries:
         path = entry["filename"]
-        if mergeable.is_test_file(path):
+        if pullflight.is_test_file(path):
             lines = [line[1:] for line in entry.get("patch", "").splitlines() if line.startswith("+")]
             if lines:
                 tests[path] = "\n".join(lines)
     body = data["body"] or ""
     deleted_tests = [f["filename"] for f in entries
                      if f.get("status") == "removed"
-                     and mergeable.is_test_file(f["filename"])]
-    result = mergeable.score_change(paths, data["additions"], data["deletions"],
+                     and pullflight.is_test_file(f["filename"])]
+    result = pullflight.score_change(paths, data["additions"], data["deletions"],
                                     bool(tests), body, tests,
                                     deleted_test_files=deleted_tests)
     report = rules.decide(result, paths, data["additions"] + data["deletions"], body,
-                          rules.config(None), bool(paths) and all(map(mergeable.is_docs_file, paths)))
+                          rules.config(None), bool(paths) and all(map(pullflight.is_docs_file, paths)))
     report["mode"] = "public-preview"
     report["warnings"].append("Public patch preview: repository rules, PR templates and full test context are not inspected.")
     if any("patch" not in entry for entry in entries):

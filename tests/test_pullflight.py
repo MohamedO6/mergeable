@@ -1,4 +1,4 @@
-"""Tests for the mergeable scoring logic.
+"""Tests for the pullflight scoring logic.
 
 Run from the repository root:
     python3 -m unittest discover -s tests -v
@@ -17,7 +17,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import mergeable
+import pullflight
 
 
 GOOD_DESCRIPTION = """
@@ -47,17 +47,17 @@ def check_by_name(result, name):
 
 class TestScoring(unittest.TestCase):
     def test_good_pr_scores_high(self):
-        result = mergeable.score_change(
+        result = pullflight.score_change(
             files=["src/config.py", "tests/test_config.py"],
             additions=18,
             deletions=4,
             description=GOOD_DESCRIPTION,
         )
         self.assertEqual(result["score"], 100)
-        self.assertIn("mergeable", result["verdict"])
+        self.assertIn("ready for a maintainer", result["verdict"])
 
     def test_slop_pr_scores_low(self):
-        result = mergeable.score_change(
+        result = pullflight.score_change(
             files=[
                 "src/a.py", "src/b.py", "src/c.py", "src/d.py",
                 "package-lock.json", "dist/bundle.min.js",
@@ -71,65 +71,65 @@ class TestScoring(unittest.TestCase):
         self.assertIn("not ready", result["verdict"])
 
     def test_max_score_is_100(self):
-        result = mergeable.score_change()
+        result = pullflight.score_change()
         self.assertEqual(result["max_score"], 100)
         self.assertEqual(
             sum(c["max_points"] for c in result["checks"]), 100
         )
 
     def test_unknown_inputs_warn_instead_of_passing(self):
-        result = mergeable.score_change()
+        result = pullflight.score_change()
         for name in ("diff_size", "file_scope", "unrelated_files",
                      "tests_changed"):
             self.assertEqual(check_by_name(result, name)["status"], "warn")
 
     def test_diff_size_thresholds(self):
-        small = mergeable.check_diff_size(40, 10)
-        medium = mergeable.check_diff_size(200, 50)
-        huge = mergeable.check_diff_size(2000, 1000)
+        small = pullflight.check_diff_size(40, 10)
+        medium = pullflight.check_diff_size(200, 50)
+        huge = pullflight.check_diff_size(2000, 1000)
         self.assertEqual(small["status"], "pass")
         self.assertEqual(medium["status"], "warn")
         self.assertEqual(huge["status"], "fail")
 
     def test_generated_files_fail(self):
-        check = mergeable.check_unrelated_files(
+        check = pullflight.check_unrelated_files(
             ["src/a.py", "package-lock.json", "dist/app.min.js"]
         )
         self.assertEqual(check["status"], "fail")
         self.assertIn("package-lock.json", check["detail"])
 
     def test_single_lockfile_warns(self):
-        check = mergeable.check_unrelated_files(["src/a.py", "yarn.lock"])
+        check = pullflight.check_unrelated_files(["src/a.py", "yarn.lock"])
         self.assertEqual(check["status"], "warn")
 
     def test_ci_file_warns(self):
-        check = mergeable.check_unrelated_files(
+        check = pullflight.check_unrelated_files(
             ["src/a.py", ".github/workflows/ci.yml"]
         )
         self.assertEqual(check["status"], "warn")
 
     def test_tests_inferred_from_files(self):
-        check = mergeable.check_tests(
+        check = pullflight.check_tests(
             ["src/a.py", "tests/test_a.py"], tests_changed=None
         )
         self.assertEqual(check["status"], "pass")
 
     def test_no_tests_for_code_change_fails(self):
-        check = mergeable.check_tests(["src/a.py"], tests_changed=None)
+        check = pullflight.check_tests(["src/a.py"], tests_changed=None)
         self.assertEqual(check["status"], "fail")
 
     def test_docs_only_change_warns_not_fails(self):
-        check = mergeable.check_tests(
+        check = pullflight.check_tests(
             ["README.md", "docs/guide.md"], tests_changed=None
         )
         self.assertEqual(check["status"], "warn")
 
     def test_explicit_tests_flag_wins(self):
-        check = mergeable.check_tests(["src/a.py"], tests_changed=True)
+        check = pullflight.check_tests(["src/a.py"], tests_changed=True)
         self.assertEqual(check["status"], "pass")
 
     def test_description_checks(self):
-        summary, evidence, disclosure = mergeable.check_description(
+        summary, evidence, disclosure = pullflight.check_description(
             GOOD_DESCRIPTION
         )
         self.assertEqual(summary["status"], "pass")
@@ -137,27 +137,27 @@ class TestScoring(unittest.TestCase):
         self.assertEqual(disclosure["status"], "pass")
 
     def test_empty_description_fails_all(self):
-        for check in mergeable.check_description(""):
+        for check in pullflight.check_description(""):
             self.assertEqual(check["status"], "fail")
             self.assertEqual(check["points"], 0)
 
     def test_no_ai_statement_counts_as_disclosure(self):
-        _, _, disclosure = mergeable.check_description(
+        _, _, disclosure = pullflight.check_description(
             "## Summary\nSmall fix.\n\nNo AI was used for this change."
         )
         self.assertEqual(disclosure["status"], "pass")
 
     def test_verdict_bands(self):
-        self.assertIn("mergeable", mergeable.verdict_for(90))
-        self.assertIn("nearly", mergeable.verdict_for(75))
-        self.assertIn("needs work", mergeable.verdict_for(60))
-        self.assertIn("not ready", mergeable.verdict_for(10))
+        self.assertIn("ready for a maintainer", pullflight.verdict_for(90))
+        self.assertIn("nearly", pullflight.verdict_for(75))
+        self.assertIn("needs work", pullflight.verdict_for(60))
+        self.assertIn("not ready", pullflight.verdict_for(10))
 
 
 class TestCli(unittest.TestCase):
     def test_main_exit_code_below_min_score(self):
         with contextlib.redirect_stdout(io.StringIO()):
-            code = mergeable.main([
+            code = pullflight.main([
                 "--files", "src/a.py",
                 "--additions", "5000", "--deletions", "5000",
             ])
@@ -165,7 +165,7 @@ class TestCli(unittest.TestCase):
 
     def test_main_missing_description_file_is_usage_error(self):
         with contextlib.redirect_stderr(io.StringIO()):
-            code = mergeable.main(["--description", "/nonexistent/pr.md"])
+            code = pullflight.main(["--description", "/nonexistent/pr.md"])
         self.assertEqual(code, 2)
 
 
@@ -179,19 +179,19 @@ class TestTestFileDetection(unittest.TestCase):
             "spec/config_spec.rb", "config_test.rb", "tests/ConfigTests.cs",
             "src/config_test.cpp", "e2e/login.spec.ts",
         ):
-            self.assertTrue(mergeable.is_test_file(path), path)
+            self.assertTrue(pullflight.is_test_file(path), path)
 
     def test_does_not_flag_ordinary_files(self):
         for path in (
             "src/config.py", "src/latest.py", "src/attest.py",
             "src/contest.py", "README.md", "src/testing_utils.py",
         ):
-            self.assertFalse(mergeable.is_test_file(path), path)
+            self.assertFalse(pullflight.is_test_file(path), path)
 
 
 class TestAssertionQuality(unittest.TestCase):
     def test_python_real_assertions(self):
-        result = mergeable.analyze_test_content(
+        result = pullflight.analyze_test_content(
             "tests/test_a.py",
             "def test_a():\n    assert load('') == defaults\n",
         )
@@ -204,11 +204,11 @@ class TestAssertionQuality(unittest.TestCase):
             "def test_a():\n    assert 1\n",
             "def test_a():\n    x = 2\n    assert x == x\n",
         ):
-            result = mergeable.analyze_test_content("tests/test_a.py", source)
+            result = pullflight.analyze_test_content("tests/test_a.py", source)
             self.assertEqual(result["status"], "trivial", source)
 
     def test_python_empty_test_file(self):
-        result = mergeable.analyze_test_content(
+        result = pullflight.analyze_test_content(
             "tests/test_a.py", "def test_a():\n    pass\n"
         )
         self.assertEqual(result["status"], "empty")
@@ -222,13 +222,13 @@ class TestAssertionQuality(unittest.TestCase):
             "        with pytest.raises(ValueError):\n"
             "            load(None)\n"
         )
-        result = mergeable.analyze_test_content("tests/test_a.py", source)
+        result = pullflight.analyze_test_content("tests/test_a.py", source)
         self.assertEqual(result["status"], "real")
         self.assertGreaterEqual(result["real"], 2)
 
     def test_python_unparseable_snippet_falls_back_to_patterns(self):
         # Added lines from a diff may not parse as a whole file.
-        result = mergeable.analyze_test_content(
+        result = pullflight.analyze_test_content(
             "tests/test_a.py", "    assert load('') == defaults\n"
         )
         self.assertEqual(result["status"], "real")
@@ -245,11 +245,11 @@ class TestAssertionQuality(unittest.TestCase):
             ("src/a.test.js", "// TODO: write tests", "empty"),
         ]
         for path, source, expected in cases:
-            result = mergeable.analyze_test_content(path, source)
+            result = pullflight.analyze_test_content(path, source)
             self.assertEqual(result["status"], expected, (path, source))
 
     def test_trivial_tests_fail_the_tests_check(self):
-        check = mergeable.check_tests(
+        check = pullflight.check_tests(
             ["src/a.py", "tests/test_a.py"], tests_changed=None,
             test_contents={"tests/test_a.py": "def test_a():\n    assert True\n"},
         )
@@ -258,7 +258,7 @@ class TestAssertionQuality(unittest.TestCase):
         self.assertIn("no real assertions", check["detail"])
 
     def test_mixed_test_files_warn(self):
-        check = mergeable.check_tests(
+        check = pullflight.check_tests(
             ["src/a.py", "tests/test_a.py", "tests/test_b.py"],
             tests_changed=None,
             test_contents={
@@ -270,7 +270,7 @@ class TestAssertionQuality(unittest.TestCase):
         self.assertIn("tests/test_b.py", check["detail"])
 
     def test_real_tests_pass_with_count(self):
-        check = mergeable.check_tests(
+        check = pullflight.check_tests(
             ["src/a.py", "tests/test_a.py"], tests_changed=None,
             test_contents={
                 "tests/test_a.py": "def test_a():\n    assert f() == 1\n"
@@ -280,7 +280,7 @@ class TestAssertionQuality(unittest.TestCase):
         self.assertIn("real assertions", check["detail"])
 
     def test_trivial_test_drops_otherwise_good_score(self):
-        result = mergeable.score_change(
+        result = pullflight.score_change(
             files=["src/config.py", "tests/test_config.py"],
             additions=18, deletions=4,
             description=GOOD_DESCRIPTION,
@@ -304,7 +304,7 @@ TEMPLATE = """
 
 class TestTemplateCompliance(unittest.TestCase):
     def test_parse_requirements(self):
-        reqs = mergeable.parse_template_requirements(TEMPLATE)
+        reqs = pullflight.parse_template_requirements(TEMPLATE)
         self.assertEqual(
             [(r["kind"], r["text"]) for r in reqs],
             [("heading", "Summary"), ("heading", "Related issue"),
@@ -319,12 +319,12 @@ class TestTemplateCompliance(unittest.TestCase):
             "## Checklist\n- [x] Tests added or updated\n"
             "- [x] Documentation updated\n"
         )
-        check = mergeable.check_template_compliance(description, TEMPLATE)
+        check = pullflight.check_template_compliance(description, TEMPLATE)
         self.assertEqual(check["status"], "pass")
         self.assertEqual(check["points"], 10)
 
     def test_missing_sections_are_named(self):
-        check = mergeable.check_template_compliance(
+        check = pullflight.check_template_compliance(
             "## Summary\nFix only.\n", TEMPLATE
         )
         self.assertIn(check["status"], ("warn", "fail"))
@@ -336,12 +336,12 @@ class TestTemplateCompliance(unittest.TestCase):
             "## Summary\nFix.\n\n## Related issue\n#1\n\n## Checklist\n"
             "- [ ] Tests added or updated\n- [x] Documentation updated\n"
         )
-        check = mergeable.check_template_compliance(description, TEMPLATE)
+        check = pullflight.check_template_compliance(description, TEMPLATE)
         self.assertEqual(check["status"], "warn")
         self.assertIn("unchecked", check["detail"])
 
     def test_template_without_requirements_warns(self):
-        check = mergeable.check_template_compliance("anything", "Thanks!\n")
+        check = pullflight.check_template_compliance("anything", "Thanks!\n")
         self.assertEqual(check["status"], "warn")
 
     def test_template_extends_max_score_and_percent(self):
@@ -349,7 +349,7 @@ class TestTemplateCompliance(unittest.TestCase):
             "\n## Related issue\nFixes #123\n\n## Checklist\n"
             "- [x] Tests added or updated\n- [x] Documentation updated\n"
         )
-        result = mergeable.score_change(
+        result = pullflight.score_change(
             files=["src/config.py", "tests/test_config.py"],
             additions=18, deletions=4,
             description=description,
@@ -362,11 +362,11 @@ class TestTemplateCompliance(unittest.TestCase):
     def test_find_pr_template_variants(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            self.assertIsNone(mergeable.find_pr_template(root))
+            self.assertIsNone(pullflight.find_pr_template(root))
             (root / "docs").mkdir()
             (root / "docs" / "PULL_REQUEST_TEMPLATE.md").write_text("## Summary\n")
             self.assertEqual(
-                mergeable.find_pr_template(root).name,
+                pullflight.find_pr_template(root).name,
                 "PULL_REQUEST_TEMPLATE.md",
             )
         with tempfile.TemporaryDirectory() as tmp:
@@ -374,21 +374,21 @@ class TestTemplateCompliance(unittest.TestCase):
             template_dir = root / ".github" / "PULL_REQUEST_TEMPLATE"
             template_dir.mkdir(parents=True)
             (template_dir / "bugfix.md").write_text("## Summary\n")
-            self.assertEqual(mergeable.find_pr_template(root).name, "bugfix.md")
+            self.assertEqual(pullflight.find_pr_template(root).name, "bugfix.md")
 
 
 class TestPrMode(unittest.TestCase):
     def test_parse_pr_ref_forms(self):
-        self.assertEqual(mergeable.parse_pr_ref("123")["number"], 123)
-        parsed = mergeable.parse_pr_ref("owner/repo#45")
+        self.assertEqual(pullflight.parse_pr_ref("123")["number"], 123)
+        parsed = pullflight.parse_pr_ref("owner/repo#45")
         self.assertEqual((parsed["owner"], parsed["repo"], parsed["number"]),
                          ("owner", "repo", 45))
-        parsed = mergeable.parse_pr_ref(
+        parsed = pullflight.parse_pr_ref(
             "https://github.com/owner/repo/pull/45"
         )
         self.assertEqual(parsed["number"], 45)
         with self.assertRaises(ValueError):
-            mergeable.parse_pr_ref("not a pr")
+            pullflight.parse_pr_ref("not a pr")
 
     def test_extract_test_contents_from_diff(self):
         diff = (
@@ -398,7 +398,7 @@ class TestPrMode(unittest.TestCase):
             "+++ b/tests/test_a.py\n@@ -0,0 +1,2 @@\n"
             "+def test_a():\n+    assert f() == 1\n"
         )
-        contents = mergeable.extract_test_contents_from_diff(diff)
+        contents = pullflight.extract_test_contents_from_diff(diff)
         self.assertEqual(list(contents), ["tests/test_a.py"])
         self.assertIn("assert f() == 1", contents["tests/test_a.py"])
 
@@ -432,7 +432,7 @@ class TestPrMode(unittest.TestCase):
         return runner
 
     def test_fetch_pr_with_fake_gh(self):
-        pr = mergeable.fetch_pr(
+        pr = pullflight.fetch_pr(
             "owner/repo#45", runner=self._fake_runner(TEMPLATE))
         self.assertEqual(pr["files"],
                          ["src/config.py", "tests/test_config.py"])
@@ -441,7 +441,7 @@ class TestPrMode(unittest.TestCase):
         self.assertEqual(pr["template_text"], TEMPLATE)
 
     def test_fetch_pr_without_template(self):
-        pr = mergeable.fetch_pr("45", gh_repo="owner/repo",
+        pr = pullflight.fetch_pr("45", gh_repo="owner/repo",
                                 runner=self._fake_runner())
         self.assertIsNone(pr["template_text"])
 
@@ -451,18 +451,18 @@ class TestPrMode(unittest.TestCase):
                 returncode=1, stdout="",
                 stderr="To get started with GitHub CLI, please run: gh auth login")
         with self.assertRaises(ValueError) as ctx:
-            mergeable.fetch_pr("45", runner=runner)
+            pullflight.fetch_pr("45", runner=runner)
         self.assertIn("gh auth login", str(ctx.exception))
 
     def test_fetch_pr_missing_gh_is_clear(self):
-        with mock.patch.object(mergeable.shutil, "which", return_value=None):
+        with mock.patch.object(pullflight.shutil, "which", return_value=None):
             with self.assertRaises(ValueError) as ctx:
-                mergeable.fetch_pr("45")
+                pullflight.fetch_pr("45")
         self.assertIn("GitHub CLI", str(ctx.exception))
 
     def test_cli_invalid_pr_ref_is_usage_error(self):
         with contextlib.redirect_stderr(io.StringIO()):
-            code = mergeable.main(["--pr", "not a pr"])
+            code = pullflight.main(["--pr", "not a pr"])
         self.assertEqual(code, 2)
 
 
@@ -474,7 +474,7 @@ class TestTemplateCli(unittest.TestCase):
             (root / "pr.md").write_text(GOOD_DESCRIPTION)
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
-                code = mergeable.main([
+                code = pullflight.main([
                     "--files", "src/config.py,tests/test_config.py",
                     "--additions", "18", "--deletions", "4",
                     "--description", str(root / "pr.md"),
@@ -491,12 +491,12 @@ class TestAuditFixes(unittest.TestCase):
     def test_self_equal_unittest_assertions_are_trivial(self):
         for snippet in ("self.assertEqual(1, 1)", "self.assertEqual(x, x)",
                         "self.assertIs(y, y)"):
-            result = mergeable.analyze_test_content(
+            result = pullflight.analyze_test_content(
                 "tests/test_a.py", f"def test_a():\n    {snippet}\n")
             self.assertEqual(result["status"], "trivial", snippet)
 
     def test_dead_branch_assertions_do_not_count(self):
-        result = mergeable.analyze_test_content(
+        result = pullflight.analyze_test_content(
             "tests/test_a.py",
             "def test_a():\n    if False:\n        assert f() == 1\n")
         self.assertEqual(result["status"], "empty")
@@ -505,16 +505,16 @@ class TestAuditFixes(unittest.TestCase):
         for path, line in (("a.test.js", "assert.equal(1, 1);"),
                            ("a.test.js", "expect(2).toBe(2);"),
                            ("a_test.rs", "assert_eq!(1, 1);")):
-            result = mergeable.analyze_test_content(path, line)
+            result = pullflight.analyze_test_content(path, line)
             self.assertEqual(result["status"], "trivial", line)
 
     def test_commented_out_assertions_do_not_count(self):
-        result = mergeable.analyze_test_content(
+        result = pullflight.analyze_test_content(
             "a.test.js", "// expect(x).toBe(1)\n# assert x == 1\n")
         self.assertEqual(result["status"], "empty")
 
     def test_keyword_stuffed_description_does_not_pass(self):
-        summary, evidence, _ = mergeable.check_description(
+        summary, evidence, _ = pullflight.check_description(
             "Summary reproduction evidence fail-to-pass ai-assisted")
         self.assertNotEqual(summary["status"], "pass")
         self.assertNotEqual(evidence["status"], "pass")
@@ -522,19 +522,19 @@ class TestAuditFixes(unittest.TestCase):
     def test_dependency_kind_allows_lockfile(self):
         files = ["package.json", "package-lock.json"]
         self.assertEqual(
-            mergeable.check_unrelated_files(files)["status"], "warn")
+            pullflight.check_unrelated_files(files)["status"], "warn")
         self.assertEqual(
-            mergeable.check_unrelated_files(files, kind="dependency")["status"],
+            pullflight.check_unrelated_files(files, kind="dependency")["status"],
             "warn")  # package.json itself is still suspect
         self.assertEqual(
-            mergeable.check_unrelated_files(
+            pullflight.check_unrelated_files(
                 ["src/a.py", "package-lock.json"], kind="dependency")["status"],
             "pass")
 
     def test_extract_deleted_test_files(self):
         diff = ("--- a/tests/test_old.py\n+++ /dev/null\n"
                 "--- a/src/a.py\n+++ b/src/a.py\n")
-        self.assertEqual(mergeable.extract_deleted_test_files(diff),
+        self.assertEqual(pullflight.extract_deleted_test_files(diff),
                          ["tests/test_old.py"])
 
 

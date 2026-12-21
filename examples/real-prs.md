@@ -20,8 +20,8 @@ why aeon#4145 is scored out of 110. It earned 80 base points and
 Reproduce any row yourself:
 
 ```bash
-python3 mergeable.py --pr blue-yonder/tsfresh#1148
-python3 mergeable.py --pr skrub-data/skrub#2502
+python3 pullflight.py --pr blue-yonder/tsfresh#1148
+python3 pullflight.py --pr skrub-data/skrub#2502
 ```
 
 ## What this actually shows

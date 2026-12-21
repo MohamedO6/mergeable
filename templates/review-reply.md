@@ -1,5 +1,5 @@
 <!--
-mergeable review-reply patterns.
+pullflight review-reply patterns.
 Verify each comment against the code first. Fix only what the evidence
 supports. One push per round, sibling paths swept. Keep it short.
 -->
@@ -27,7 +27,7 @@ supports. One push per round, sibling paths swept. Keep it short.
 ## When a conflict is resolved
 
 > The conflict is resolved from my side in <commit>; the earlier
-> request for help can be ignored. The PR should read mergeable now.
+> request for help can be ignored. The PR should read pullflight now.
 
 ## When the PR is closed under a policy
 

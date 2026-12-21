@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import mergeable
+import pullflight
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -30,10 +30,10 @@ class Snapshot(unittest.TestCase):
                  "-c", "commit.gpgsign=false", "commit", "-m", "snapshot")
 
     def check(self, *extra):
-        args = mergeable.build_parser().parse_args([
+        args = pullflight.build_parser().parse_args([
             "--repo", str(self.root), "--description", str(ROOT / "examples/good-pr.md"),
             *extra])
-        return mergeable.inspect_change(args)
+        return pullflight.inspect_change(args)
 
     def test_clean(self):
         self.git("restore", "calc.py")
@@ -89,7 +89,7 @@ class Snapshot(unittest.TestCase):
         self.commit()
         before = self.check("--base", "HEAD~1")
         self.test.write_text("def test_new():\n    assert calc() == 2\n")
-        (self.root / ".mergeable.toml").write_text('profile="relaxed"')
+        (self.root / ".pullflight.toml").write_text('profile="relaxed"')
         self.assertEqual(before["decision"], "BLOCKED")
         self.assertEqual(before, self.check("--base", "HEAD~1"))
         self.assertEqual(self.check()["decision"], "PASS")
@@ -119,12 +119,18 @@ class Snapshot(unittest.TestCase):
         self.assertEqual(self.check()["decision"], "PASS")
 
     def test_config(self):
-        (self.root / ".mergeable.toml").write_text("require_tests=false\n")
+        (self.root / ".pullflight.toml").write_text("require_tests=false\n")
         self.assertEqual(self.check()["decision"], "PASS")
-        (self.root / ".mergeable.toml").write_text("minimun=1")
+        (self.root / ".pullflight.toml").write_text("minimun=1")
         with self.assertRaises(ValueError):
             self.check()
 
+    def test_legacy_config_and_precedence(self):
+        (self.root / ".mergeable.toml").write_text("require_tests=false\n")
+        self.assertEqual(self.check()["decision"], "PASS")
+        (self.root / ".pullflight.toml").write_text("require_tests=true\n")
+        self.assertEqual(self.check()["decision"], "BLOCKED")
+
     def test_comments_and_empty_headings(self):
-        checks = mergeable.check_description("## Summary\n<!-- AI-assisted -->\n## Evidence\n")
+        checks = pullflight.check_description("## Summary\n<!-- AI-assisted -->\n## Evidence\n")
         self.assertFalse(any(c["points"] for c in checks))

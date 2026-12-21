@@ -1,7 +1,7 @@
 import unittest
 from subprocess import CompletedProcess
 
-import mergeable as m
+import pullflight as m
 from preflight import rules
 
 

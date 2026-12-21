@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: A check, integration or workflow mergeable should support
+about: A check, integration or workflow pullflight should support
 labels: enhancement
 ---
 
