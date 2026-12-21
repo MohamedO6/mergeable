@@ -210,6 +210,16 @@ Inspection errors fail either mode. The action never invokes the test replay com
 
 Install the CLI first, then copy the bundled Skill and its reference guides.
 
+The [Skills CLI](https://github.com/vercel-labs/skills) also discovers the
+Mergeable skill directly from GitHub:
+
+```sh
+npx skills add MohamedO6/mergeable --skill mergeable
+```
+
+To inspect available skills before installation, use the same command with
+`--list` instead of `--skill mergeable`.
+
 ```sh
 mergeable init
 mergeable init --list
