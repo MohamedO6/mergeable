@@ -811,7 +811,7 @@ def format_text(result):
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="mergeable",
-        epilog="Commands: check, policy, describe, init, verify, mcp, playground. Use COMMAND --help for options.",
+        epilog="Commands: check, policy, issue, describe, init, verify, doctor, mcp, playground. Use COMMAND --help for options.",
         description="Score a pull request before a maintainer has to. "
                     "Don't open PRs. Land them.",
     )
@@ -921,7 +921,8 @@ def inspect_change(args, body=''):
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     try:
-        if argv and argv[0] in ("init", "policy", "describe", "verify", "mcp", "playground"):
+        if argv and argv[0] in ("init", "policy", "issue", "describe", "verify",
+                                "doctor", "mcp", "playground"):
             from preflight.commands import run
             return run(argv)
         if argv and argv[0] == "check":

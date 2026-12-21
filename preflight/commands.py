@@ -2,8 +2,11 @@
 import argparse
 import base64
 import json
+import platform
 import re
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 from . import git
@@ -74,6 +77,137 @@ def describe(root, base):
     return summary + "\n".join("- " + json.dumps(p, ensure_ascii=False) for p in files) + "\n\n" + content
 
 
+def _tool_version(name, args=("--version",)):
+    path = shutil.which(name)
+    if not path:
+        return None
+    try:
+        out = subprocess.run([path, *args], capture_output=True, text=True,
+                             timeout=10)
+        return (out.stdout or out.stderr).strip().splitlines()[0]
+    except (OSError, subprocess.TimeoutExpired, IndexError):
+        return path
+
+
+def doctor(root="."):
+    """Diagnose installation and environment. Read-only; no network
+    except an optional `gh auth status` check when gh is installed."""
+    import mergeable
+    checks = []
+
+    def add(name, status, detail, fix=""):
+        checks.append({"name": name, "status": status,
+                       "detail": detail, "fix": fix})
+
+    add("mergeable", "pass", f"version {mergeable.__version__} "
+        f"on {platform.system()} {platform.machine()}")
+    if sys.version_info >= (3, 11):
+        add("python", "pass", platform.python_version())
+    else:
+        add("python", "fail", platform.python_version(),
+            "Install Python 3.11 or newer.")
+    git_version = _tool_version("git")
+    if git_version:
+        add("git", "pass", git_version)
+    else:
+        add("git", "fail", "not found on PATH",
+            "Install Git; mergeable reads diffs from it.")
+    root = Path(root)
+    if (root / ".git").exists():
+        add("repository", "pass", f"{root.resolve()} is a Git checkout")
+    else:
+        add("repository", "warn", f"{root.resolve()} has no .git directory",
+            "Run check/policy inside the target repository checkout.")
+    config = root / ".mergeable.toml"
+    if config.is_file():
+        try:
+            from . import rules
+            rules.config(str(root))
+            add("config", "pass", ".mergeable.toml parses and validates")
+        except ValueError as exc:
+            add("config", "fail", str(exc), "Fix .mergeable.toml.")
+    else:
+        add("config", "pass", "no .mergeable.toml; standard profile applies")
+    gh_version = _tool_version("gh")
+    if gh_version:
+        try:
+            auth = subprocess.run(["gh", "auth", "status"],
+                                  capture_output=True, text=True, timeout=15)
+            add("gh", "pass" if auth.returncode == 0 else "warn",
+                gh_version + ("; authenticated" if auth.returncode == 0
+                              else "; not authenticated"),
+                "" if auth.returncode == 0
+                else "Run `gh auth login` for --pr mode.")
+        except (OSError, subprocess.TimeoutExpired):
+            add("gh", "warn", gh_version, "Could not verify gh auth.")
+    else:
+        add("gh", "warn", "not found (optional)",
+            "Install the GitHub CLI only for --pr mode.")
+    for name, purpose in (("node", "the npx launcher"),
+                          ("docker", "opt-in regression replay")):
+        version = _tool_version(name)
+        add(name, "pass" if version else "warn",
+            version or f"not found (optional, for {purpose})")
+    installed = [key for key, path in AGENTS.items()
+                 if (Path(path).expanduser() / "mergeable" / "SKILL.md").is_file()]
+    add("agent skill", "pass" if installed else "warn",
+        "installed for: " + ", ".join(installed) if installed
+        else "not installed for any known agent",
+        "" if installed else "Run `mergeable init` or `mergeable init --list`.")
+    try:
+        import mcp  # noqa: F401
+        add("mcp extra", "pass", "mcp package importable")
+    except ImportError:
+        add("mcp extra", "warn", "not installed (optional)",
+            'Install with: python -m pip install "mergeable-preflight[mcp]" '
+            "once published, or from a checkout.")
+    ok = all(c["status"] != "fail" for c in checks)
+    return {"ok": ok, "checks": checks}
+
+
+def issue_report(repository, number, fetch=None):
+    """Readiness signals for a public issue. Read-only; never posts,
+    claims or contacts maintainers. Body text is untrusted data."""
+    if fetch is None:
+        from .web import get as fetch
+    if not re.fullmatch(r"[\w-]+/[\w.-]+", repository) or number < 1:
+        raise ValueError("Expected owner/repo and a positive issue number")
+    item = fetch(f"{repository}/issues/{number}")
+    body = item.get("body") or ""
+    labels = [label["name"] for label in item.get("labels", [])]
+    signals = {
+        "open": item.get("state") == "open",
+        "is_pull_request": "pull_request" in item,
+        "assigned": bool(item.get("assignees")),
+        "comments": item.get("comments", 0),
+        "labels": labels,
+        "new_contributor_label": any(
+            re.search(r"good first|help wanted|beginner|starter", label, re.I)
+            for label in labels),
+        "has_reproduction": bool(re.search(
+            r"reproduc|steps to|expected|actual|traceback|error", body, re.I)),
+        "body_words": len(body.split()),
+        "open_questions": body.count("?"),
+    }
+    blockers = []
+    if signals["is_pull_request"]:
+        blockers.append("This is a pull request, not an issue.")
+    if not signals["open"]:
+        blockers.append("Issue is closed.")
+    if signals["assigned"]:
+        blockers.append("Issue is assigned; ask before duplicating work.")
+    if signals["body_words"] < 20:
+        blockers.append("Issue body is very short; expected behavior is unclear.")
+    if not signals["has_reproduction"]:
+        blockers.append("No reproduction or expected/actual description found.")
+    return {"repository": repository, "number": number,
+            "url": item.get("html_url"), "title": item.get("title"),
+            "signals": signals, "blockers": blockers,
+            "ready": not blockers,
+            "note": "Signals only. Read the thread and recent maintainer "
+                    "decisions; a related PR may already exist."}
+
+
 def run(argv):
     command = argv[0]
     parser = argparse.ArgumentParser(prog="mergeable " + command)
@@ -84,8 +218,12 @@ def run(argv):
         destination.add_argument("--list", action="store_true", help="show detected directories")
     elif command == "playground":
         parser.add_argument("--port", type=int, default=8765)
+    elif command == "issue":
+        parser.add_argument("ref", help="owner/repo#123")
     else:
         parser.add_argument("--repo", default=".")
+    if command == "doctor":
+        parser.add_argument("--json", action="store_true")
     if command in ("verify", "describe"):
         parser.add_argument("--base", required=command == "verify")
     if command == "verify":
@@ -116,4 +254,23 @@ def run(argv):
     elif command == "playground":
         from .web import serve
         serve(args.port)
+    elif command == "doctor":
+        report = doctor(args.repo)
+        if args.json:
+            print(json.dumps(report, indent=2))
+        else:
+            marks = {"pass": "PASS", "warn": "WARN", "fail": "FAIL"}
+            for check in report["checks"]:
+                print(f"[{marks[check['status']]}] {check['name']} — "
+                      f"{check['detail']}")
+                if check["fix"] and check["status"] != "pass":
+                    print(f"       fix: {check['fix']}")
+        return int(not report["ok"])
+    elif command == "issue":
+        match = re.fullmatch(r"([\w-]+/[\w.-]+)#(\d+)", args.ref)
+        if not match:
+            raise ValueError("Expected owner/repo#123")
+        report = issue_report(match[1], int(match[2]))
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return int(not report["ready"])
     return 0

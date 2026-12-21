@@ -25,6 +25,33 @@ class Tools(unittest.TestCase):
         with self.assertRaises(ValueError):
             web.analyze("https://example.com/owner/repo/pull/123")
 
+    def test_doctor_reports_required_tools(self):
+        report = commands.doctor(".")
+        names = {c["name"]: c["status"] for c in report["checks"]}
+        self.assertEqual(names["python"], "pass")
+        self.assertEqual(names["git"], "pass")
+        self.assertTrue(report["ok"])
+
+    def test_issue_report_signals_and_blockers(self):
+        def fetch(path):
+            return dict(state="open", html_url="https://example.invalid/1",
+                        title="Crash", assignees=[], comments=2,
+                        labels=[{"name": "good first issue"}],
+                        body="Steps to reproduce: run the loader on an "
+                             "empty config file from a fresh checkout. "
+                             "Expected the documented defaults, actual a "
+                             "traceback error before any output appears.")
+        report = commands.issue_report("owner/repo", 1, fetch=fetch)
+        self.assertTrue(report["ready"])
+        self.assertTrue(report["signals"]["new_contributor_label"])
+
+        def fetch_closed(path):
+            return dict(state="closed", assignees=[{"login": "x"}],
+                        labels=[], body="broken", comments=0)
+        report = commands.issue_report("owner/repo", 2, fetch=fetch_closed)
+        self.assertFalse(report["ready"])
+        self.assertGreaterEqual(len(report["blockers"]), 3)
+
     @patch("preflight.web.get")
     def test_web_deleted_test(self, fetch):
         fetch.side_effect = [dict(changed_files=1, additions=0, deletions=3,
