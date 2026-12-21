@@ -1,0 +1,905 @@
+#!/usr/bin/env python3
+"""mergeable — score a pull request before a maintainer has to.
+
+Deterministic, standard-library-only checks on the shape of a change:
+diff size, file scope, unrelated/generated files, test presence and
+whether those tests contain real assertions, whether the description
+covers the repository's own PR template, and whether it carries a
+summary, reproduction evidence, and an AI-use disclosure.
+
+This is a pre-submit quality gate, not a reviewer. It cannot tell whether
+the code is correct or whether the repository wants the contribution at
+all. A high score means "ready for a human to look at", never
+"guaranteed to merge".
+
+The optional ``--pr`` mode scores an already-open PR using the ``gh``
+CLI (metadata and diff only — PR code is never executed). It is a
+secondary convenience; the primary use is scoring your own change
+before you open it.
+"""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import base64
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+__version__ = "0.2.0"
+
+# Files that almost never belong in a focused fix PR.
+GENERATED_PATTERNS = [
+    r"(^|/)node_modules/",
+    r"(^|/)dist/",
+    r"(^|/)build/",
+    r"(^|/)__pycache__/",
+    r"\.pyc$",
+    r"\.min\.(js|css)$",
+    r"(^|/)\.DS_Store$",
+    r"(^|/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|poetry\.lock|Cargo\.lock|Gemfile\.lock|composer\.lock)$",
+    r"\.(png|jpe?g|gif|ico|pdf|zip|tar|gz|whl|so|dll|exe)$",
+]
+
+# Files that are sometimes legitimate but deserve a second look in a fix PR.
+SUSPECT_PATTERNS = [
+    r"^\.github/workflows/",
+    r"(^|/)\.gitignore$",
+    r"(^|/)(setup\.py|pyproject\.toml|package\.json|Cargo\.toml)$",
+]
+
+TEST_PATTERNS = [
+    # Test directories, in any language.
+    r"(^|/)(tests?|__tests__|specs?|e2e|cypress|testdata)/",
+    # Python: test_foo.py, foo_test.py, conftest.py
+    r"(^|/)test_[^/]+\.py$",
+    r"_test\.py$",
+    r"(^|/)conftest\.py$",
+    # Go / Ruby / Rust-style suffixes.
+    r"_test\.(go|rb|rs|exs?|php)$",
+    r"_spec\.(rb|js|ts|jsx|tsx)$",
+    # JS/TS: foo.test.ts, foo.spec.js, ...
+    r"\.(test|spec)\.(js|ts|jsx|tsx|mjs|cjs)$",
+    r"_test\.(js|ts|jsx|tsx)$",
+    # Java/Kotlin/C#/Swift/PHP: TestFoo.java, FooTest.java, FooTests.cs
+    r"(^|/)Test[^/]*\.(java|kt|cs|swift|php|scala)$",
+    r"Tests?\.(java|kt|cs|swift|php|scala)$",
+    # C/C++: foo_test.cpp, test_foo.c
+    r"_test\.(c|cc|cpp|cxx|h|hpp)$",
+    r"(^|/)test_[^/]+\.(c|cc|cpp|cxx)$",
+]
+
+DOCS_PATTERNS = [r"\.(md|rst|txt)$", r"(^|/)docs?/"]
+
+
+def _matches(patterns, path):
+    return any(re.search(p, path) for p in patterns)
+
+
+def is_test_file(path):
+    return _matches(TEST_PATTERNS, path)
+
+
+def is_docs_file(path):
+    return _matches(DOCS_PATTERNS, path)
+
+
+def classify_files(files):
+    generated = [f for f in files if _matches(GENERATED_PATTERNS, f)]
+    suspect = [f for f in files if f not in generated and _matches(SUSPECT_PATTERNS, f)]
+    tests = [f for f in files if is_test_file(f)]
+    return generated, suspect, tests
+
+
+def _check(name, status, points, maximum, detail, fix=""):
+    return {
+        "name": name,
+        "status": status,
+        "points": points,
+        "max_points": maximum,
+        "detail": detail,
+        "fix": fix,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Assertion quality: a test file that only asserts True proves nothing.
+# ---------------------------------------------------------------------------
+
+# Lines that look like assertions but can never fail.
+TRIVIAL_ASSERTION_PATTERNS = [
+    r"\bassert\s*\(\s*(true|1)\s*[,\)]",
+    r"^\s*assert\s+(True|1)\s*(#.*)?$",
+    r"\bassertTrue\s*\(\s*(true|True|1)\s*\)",
+    r"\bassertFalse\s*\(\s*(false|False|0)\s*\)",
+    r"\bAssert\.True\s*\(\s*true\s*\)",
+    r"\bassert!\s*\(\s*true\s*\)",
+    r"expect\s*\(\s*(true|1)\s*\)\s*\.\s*to(Be|Equal|be|equal)\s*\(\s*(true|1)\s*\)",
+    r"\bassert_equal\s*\(?\s*(true|1)\s*,\s*(true|1)\b",
+    r"\bXCTAssertTrue\s*\(\s*true\s*\)",
+]
+
+# Assertion idioms across common test frameworks.
+REAL_ASSERTION_PATTERNS = [
+    # Python (also the fallback when a diff snippet does not parse)
+    r"^\s*assert\s+(?!True\b|1\s*(#|$))",
+    r"\bself\.assert\w+\s*\(",
+    r"\bpytest\.raises\s*\(",
+    r"\bassert_that\s*\(",
+    # JS/TS: Jest/Vitest/Chai/Node assert
+    r"\bexpect\s*\(.+\)\s*\.\s*(to\w*|not|resolves|rejects)\b",
+    r"\bassert\s*\.\s*\w+\s*\(",
+    r"\bassert\s*\((?!\s*(true|1)\s*[,\)])",
+    r"\.should\s*\.\s*(equal|be|throw|have)\b",
+    # Go: testing + testify
+    r"\bt\.(Error|Errorf|Fatal|Fatalf)\s*\(",
+    r"\b(require|assert)\.\w+\s*\(",
+    # Java/Kotlin: JUnit/Hamcrest/AssertJ
+    r"\bassert(Equals|NotEquals|ArrayEquals|True|False|Null|NotNull|Throws|That|Same|NotSame)\s*\(",
+    r"\bassertThat\s*\(",
+    # Ruby: Minitest/RSpec
+    r"\bassert_(equal|not_equal|raises|in_delta|includes|match|nil|empty)\b",
+    r"^\s*(assert|refute)(\s|\(|_)",
+    r"\bexpect\s*\(.+\)\.to(_not)?\b",
+    # Rust
+    r"\bassert(_eq|_ne)?!\s*\((?!\s*true\s*\))",
+    # C/C++: GoogleTest/Catch2
+    r"\b(EXPECT|ASSERT)_\w+\s*\(",
+    r"\bREQUIRE\s*\(",
+    r"\bCHECK\s*\(",
+    # PHP/PHPUnit, C#/NUnit/xUnit, Swift/XCTest
+    r"\$this->assert\w+\s*\(",
+    r"\bAssert\.\w+\s*\(",
+    r"\bXCTAssert\w*\s*\(",
+]
+
+
+def _is_trivial_expr(node):
+    """True for expressions that are constant-truthy or self-comparisons."""
+    if isinstance(node, ast.Constant):
+        return bool(node.value)
+    if isinstance(node, ast.Compare) and len(node.comparators) == 1:
+        return ast.dump(node.left) == ast.dump(node.comparators[0])
+    if isinstance(node, ast.BoolOp):
+        return all(_is_trivial_expr(value) for value in node.values)
+    return False
+
+
+def _analyze_python_assertions(text):
+    """Count (real, trivial) assertions via AST; None if unparseable."""
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return None
+    real = trivial = 0
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assert):
+            if _is_trivial_expr(node.test):
+                trivial += 1
+            else:
+                real += 1
+        elif isinstance(node, ast.Call):
+            func = node.func
+            name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
+            if name.startswith("assert") and name != "assert":
+                # unittest-style: self.assertEqual(...), assert_that(...)
+                if name in ("assertTrue", "assertFalse") and node.args \
+                        and isinstance(node.args[0], ast.Constant):
+                    trivial += 1
+                else:
+                    real += 1
+            elif name == "raises":
+                real += 1
+    return real, trivial
+
+
+def _analyze_generic_assertions(text):
+    real = trivial = 0
+    for line in text.splitlines():
+        if _matches(TRIVIAL_ASSERTION_PATTERNS, line):
+            trivial += 1
+        elif _matches(REAL_ASSERTION_PATTERNS, line):
+            real += 1
+    return real, trivial
+
+
+def analyze_test_content(path, text):
+    """Classify one test file's content.
+
+    Returns {"real": n, "trivial": n, "status": "real"|"trivial"|"empty"}.
+    "trivial" means assertions exist but none of them can fail;
+    "empty" means no assertions were found at all.
+    """
+    counts = None
+    if path.endswith(".py"):
+        counts = _analyze_python_assertions(text or "")
+    if counts is None:
+        counts = _analyze_generic_assertions(text or "")
+    real, trivial = counts
+    if real > 0:
+        status = "real"
+    elif trivial > 0:
+        status = "trivial"
+    else:
+        status = "empty"
+    return {"real": real, "trivial": trivial, "status": status}
+
+
+# ---------------------------------------------------------------------------
+# Shape checks
+# ---------------------------------------------------------------------------
+
+def check_diff_size(additions, deletions):
+    maximum = 20
+    if additions is None and deletions is None:
+        return _check(
+            "diff_size", "warn", maximum // 2, maximum,
+            "diff size unknown (no --repo, --additions, or --deletions given)",
+            "Pass --repo or --additions/--deletions so the size can be checked.",
+        )
+    total = (additions or 0) + (deletions or 0)
+    if total <= 100:
+        return _check("diff_size", "pass", maximum, maximum,
+                      f"{total} changed lines — small enough to review carefully")
+    if total <= 300:
+        return _check(
+            "diff_size", "warn", maximum // 2, maximum,
+            f"{total} changed lines — reviewable, but big for one fix",
+            "Split unrelated work into its own PR; keep this one to a single fix.",
+        )
+    return _check(
+        "diff_size", "fail", 0, maximum,
+        f"{total} changed lines — too big for a maintainer to review as one fix",
+        "Cut it down: one issue, one fix, no drive-by refactors or reformatting.",
+    )
+
+
+def check_file_scope(files):
+    maximum = 15
+    if not files:
+        return _check(
+            "file_scope", "warn", maximum // 2, maximum,
+            "changed files unknown (no --repo or --files given)",
+            "Pass --repo or --files so the scope can be checked.",
+        )
+    count = len(files)
+    if count <= 3:
+        return _check("file_scope", "pass", maximum, maximum,
+                      f"{count} file(s) changed — focused")
+    if count <= 6:
+        return _check(
+            "file_scope", "warn", maximum // 2, maximum,
+            f"{count} files changed — check every one earns its place",
+            "Drop files that are not needed for this fix.",
+        )
+    return _check(
+        "file_scope", "fail", 0, maximum,
+        f"{count} files changed — reads as several changes bundled together",
+        "Split into separate PRs, one concern each.",
+    )
+
+
+def check_unrelated_files(files):
+    maximum = 15
+    if not files:
+        return _check(
+            "unrelated_files", "warn", maximum // 2, maximum,
+            "changed files unknown, so generated/unrelated files cannot be checked",
+            "Pass --repo or --files so the file list can be checked.",
+        )
+    generated, suspect, _ = classify_files(files)
+    if generated:
+        status = "fail" if len(generated) >= 2 else "warn"
+        points = 0 if status == "fail" else maximum // 2
+        return _check(
+            "unrelated_files", status, points, maximum,
+            "generated/lock/binary files in the diff: " + ", ".join(generated[:5]),
+            "Remove generated, lockfile, and binary changes unless the fix requires them.",
+        )
+    if suspect:
+        return _check(
+            "unrelated_files", "warn", maximum // 2, maximum,
+            "build/CI/config files in the diff: " + ", ".join(suspect[:5]),
+            "Keep CI/config changes out of a fix PR unless the issue asks for them.",
+        )
+    return _check("unrelated_files", "pass", maximum, maximum,
+                  "no generated, lockfile, binary, or CI/config files in the diff")
+
+
+def check_tests(files, tests_changed, test_contents=None):
+    maximum = 20
+    if tests_changed is None and files:
+        _, _, tests = classify_files(files)
+        tests_changed = bool(tests)
+    if tests_changed:
+        analyzed = {}
+        if test_contents:
+            analyzed = {
+                path: analyze_test_content(path, text)
+                for path, text in test_contents.items()
+                if is_test_file(path)
+            }
+        if analyzed:
+            bad = [p for p, a in analyzed.items() if a["status"] != "real"]
+            good = [p for p, a in analyzed.items() if a["status"] == "real"]
+            total_real = sum(a["real"] for a in analyzed.values())
+            if bad and not good:
+                kinds = ", ".join(
+                    f"{p} ({analyzed[p]['status']})" for p in bad[:5]
+                )
+                return _check(
+                    "tests_changed", "fail", 0, maximum,
+                    "test file(s) contain no real assertions — empty or "
+                    f"trivial (assert True-style) only: {kinds}",
+                    "Write assertions that can actually fail: the test must "
+                    "fail on the base commit and pass with the fix.",
+                )
+            if bad:
+                return _check(
+                    "tests_changed", "warn", maximum // 2, maximum,
+                    "some test file(s) have no real assertions: "
+                    + ", ".join(bad[:5]),
+                    "Give every new test file assertions that can fail, "
+                    "or drop the empty ones.",
+                )
+            return _check(
+                "tests_changed", "pass", maximum, maximum,
+                f"tests added or updated with real assertions "
+                f"({total_real} found in {len(good)} file(s))",
+            )
+        return _check("tests_changed", "pass", maximum, maximum,
+                      "tests were added or updated with the change")
+    if files and all(is_docs_file(f) for f in files):
+        return _check(
+            "tests_changed", "warn", maximum // 2, maximum,
+            "no tests changed, but the diff is documentation-only",
+            "Fine for docs; say so in the description.",
+        )
+    if tests_changed is None:
+        return _check(
+            "tests_changed", "warn", maximum // 2, maximum,
+            "unknown whether tests changed",
+            "Pass --files or --tests-changed/--no-tests-changed.",
+        )
+    return _check(
+        "tests_changed", "fail", 0, maximum,
+        "code changed but no test was added or updated",
+        "Add a test that fails without the fix and passes with it (fail-to-pass).",
+    )
+
+
+def _has_section(text, keywords):
+    lowered = text.lower()
+    return any(k in lowered for k in keywords)
+
+
+def check_description(description):
+    """Return the three description checks (summary, evidence, disclosure)."""
+    text = description or ""
+    words = len(text.split())
+
+    summary_max = 10
+    if _has_section(text, ["summary", "what this changes", "what changed", "## what", "why"]):
+        summary = _check("description_summary", "pass", summary_max, summary_max,
+                         "description has a summary/what/why section")
+    elif words >= 40:
+        summary = _check(
+            "description_summary", "warn", summary_max // 2, summary_max,
+            f"description is {words} words but has no clear summary section",
+            "Add a short 'Summary' section: what was broken, what this changes.",
+        )
+    else:
+        summary = _check(
+            "description_summary", "fail", 0, summary_max,
+            f"description is only {words} words with no summary",
+            "Explain what was broken and what this changes, in a 'Summary' section.",
+        )
+
+    evidence_max = 10
+    has_repro = _has_section(
+        text, ["reproduc", "before this", "on main", "on the base", "fails without"]
+    )
+    has_proof = _has_section(
+        text,
+        ["fail-to-pass", "fail to pass", "fails on", "passes with", "passes after",
+         "after this", "test output", "evidence"],
+    )
+    if has_repro and has_proof:
+        evidence = _check("reproduction_evidence", "pass", evidence_max, evidence_max,
+                          "description shows reproduction and before/after evidence")
+    elif has_repro or has_proof:
+        evidence = _check(
+            "reproduction_evidence", "warn", evidence_max // 2, evidence_max,
+            "description mentions reproduction or evidence, but not both sides",
+            "Show both: how it failed before (on main) and that it passes now.",
+        )
+    else:
+        evidence = _check(
+            "reproduction_evidence", "fail", 0, evidence_max,
+            "no reproduction or before/after evidence in the description",
+            "Add the failing reproduction on main and the passing result with the fix.",
+        )
+
+    disclosure_max = 10
+    if _has_section(
+        text,
+        ["ai-assisted", "ai assisted", "ai-generated", "ai generated",
+         "generated with", "assisted by", "disclosure", "no ai was used",
+         "written without ai"],
+    ):
+        disclosure = _check("ai_disclosure", "pass", disclosure_max, disclosure_max,
+                            "description discloses AI use (or states none was used)")
+    else:
+        disclosure = _check(
+            "ai_disclosure", "fail", 0, disclosure_max,
+            "no AI-use disclosure in the description",
+            "Disclose AI assistance exactly as the repository's policy requires; "
+            "if none was used, say so.",
+        )
+
+    return [summary, evidence, disclosure]
+
+
+# ---------------------------------------------------------------------------
+# PR-template compliance: cover the sections the repo actually asks for.
+# ---------------------------------------------------------------------------
+
+TEMPLATE_CANDIDATES = [
+    ".github/PULL_REQUEST_TEMPLATE.md",
+    ".github/pull_request_template.md",
+    "docs/PULL_REQUEST_TEMPLATE.md",
+    "docs/pull_request_template.md",
+    "PULL_REQUEST_TEMPLATE.md",
+    "pull_request_template.md",
+    ".github/PULL_REQUEST_TEMPLATE.txt",
+]
+
+
+def find_pr_template(root):
+    """Return the repo's PR template Path under root, or None."""
+    root = Path(root)
+    for candidate in TEMPLATE_CANDIDATES:
+        path = root / candidate
+        if path.is_file():
+            return path
+    template_dir = root / ".github" / "PULL_REQUEST_TEMPLATE"
+    if template_dir.is_dir():
+        templates = sorted(template_dir.glob("*.md"))
+        if templates:
+            return templates[0]
+    return None
+
+
+def _normalize(text):
+    text = re.sub(r"[^a-z0-9 ]+", " ", (text or "").lower())
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def parse_template_requirements(template_text):
+    """Extract required headings and checkboxes from a PR template."""
+    requirements = []
+    for line in (template_text or "").splitlines():
+        heading = re.match(r"^#{1,6}\s+(.+?)\s*#*\s*$", line)
+        if heading:
+            text = heading.group(1).strip()
+            if text:
+                requirements.append({"kind": "heading", "text": text})
+            continue
+        checkbox = re.match(r"^\s*[-*]\s*\[( |x|X)\]\s*(.+)$", line)
+        if checkbox:
+            requirements.append({"kind": "checkbox", "text": checkbox.group(2).strip()})
+    return requirements
+
+
+def check_template_compliance(description, template_text):
+    maximum = 10
+    requirements = parse_template_requirements(template_text)
+    if not requirements:
+        return _check(
+            "template_compliance", "warn", maximum // 2, maximum,
+            "PR template found but it has no headings or checkboxes to check",
+            "Read the template yourself and cover what it asks for.",
+        )
+    normalized_desc = _normalize(description)
+    missing = []
+    for req in requirements:
+        needle = _normalize(req["text"])
+        if not needle:
+            continue
+        if req["kind"] == "checkbox":
+            present = needle in normalized_desc
+            checked = any(
+                re.search(r"\[[xX]\]", line) and needle in _normalize(line)
+                for line in (description or "").splitlines()
+            )
+            if checked:
+                continue
+            missing.append(req["text"] + (" (unchecked)" if present else ""))
+        else:
+            words = [w for w in needle.split() if len(w) > 3]
+            if needle in normalized_desc or (
+                words and all(w in normalized_desc for w in words)
+            ):
+                continue
+            missing.append(req["text"])
+    total = len(requirements)
+    covered = total - len(missing)
+    points = round(maximum * covered / total)
+    if not missing:
+        return _check(
+            "template_compliance", "pass", maximum, maximum,
+            f"description covers all {total} section(s)/checkbox(es) "
+            "from the repo's PR template",
+        )
+    status = "warn" if covered * 2 >= total else "fail"
+    return _check(
+        "template_compliance", status, points, maximum,
+        f"description covers {covered}/{total} of the repo PR template; "
+        "missing: " + "; ".join(missing[:5]),
+        "Fill in every section and checkbox the template asks for — "
+        "maintainers read a skipped template as a drive-by.",
+    )
+
+
+# ---------------------------------------------------------------------------
+# Scoring
+# ---------------------------------------------------------------------------
+
+def verdict_for(score_percent):
+    if score_percent >= 85:
+        return "mergeable — ready for a maintainer to review"
+    if score_percent >= 70:
+        return "nearly there — fix the warnings before opening"
+    if score_percent >= 50:
+        return "needs work — a maintainer will likely ask for changes or close it"
+    return "not ready — this reads as a drive-by; do not open it yet"
+
+
+def score_change(files=None, additions=None, deletions=None,
+                 tests_changed=None, description="",
+                 test_contents=None, template_text=None):
+    """Score a change. Base checks total 100; when a PR template is
+    supplied, template compliance adds a further 10-point check and the
+    verdict is based on the percentage."""
+    files = list(files or [])
+    checks = [
+        check_diff_size(additions, deletions),
+        check_file_scope(files),
+        check_unrelated_files(files),
+        check_tests(files, tests_changed, test_contents=test_contents),
+    ]
+    checks.extend(check_description(description))
+    if template_text is not None:
+        checks.append(check_template_compliance(description, template_text))
+    score = sum(c["points"] for c in checks)
+    maximum = sum(c["max_points"] for c in checks)
+    percent = round(100 * score / maximum) if maximum else 0
+    return {
+        "score": score,
+        "max_score": maximum,
+        "score_percent": percent,
+        "verdict": verdict_for(percent),
+        "checks": checks,
+    }
+
+
+def git_diff_stats(repo, base=None):
+    """Return (files, additions, deletions) from git, or raise ValueError."""
+    if base:
+        cmd = ["git", "-C", str(repo), "diff", "--numstat", f"{base}...HEAD"]
+    else:
+        cmd = ["git", "-C", str(repo), "diff", "--numstat", "HEAD"]
+    try:
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ValueError(f"could not run git in {repo}: {exc}") from exc
+    if result.returncode != 0:
+        raise ValueError(
+            f"git diff failed in {repo}: {result.stderr.strip() or 'unknown error'}"
+        )
+    files, additions, deletions = [], 0, 0
+    for line in result.stdout.splitlines():
+        parts = line.split("\t")
+        if len(parts) < 3:
+            continue
+        added, removed, path = parts[0], parts[1], parts[-1]
+        files.append(path)
+        if added.isdigit():
+            additions += int(added)
+        if removed.isdigit():
+            deletions += int(removed)
+    return files, additions, deletions
+
+
+def read_test_contents(root, files):
+    """Read changed test files from disk (for assertion checks)."""
+    contents = {}
+    for path in files:
+        if not is_test_file(path):
+            continue
+        candidate = Path(root) / path
+        if candidate.is_file():
+            try:
+                contents[path] = candidate.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+    return contents
+
+
+# ---------------------------------------------------------------------------
+# Secondary mode: score an open PR via the gh CLI (never executes its code)
+# ---------------------------------------------------------------------------
+
+def parse_pr_ref(ref):
+    """Parse a PR number, owner/repo#123, or GitHub PR URL."""
+    ref = str(ref).strip()
+    url = re.match(r"https?://github\.com/([^/]+)/([^/]+)/pull/(\d+)", ref)
+    if url:
+        return {"owner": url.group(1), "repo": url.group(2),
+                "number": int(url.group(3)), "target": ref}
+    short = re.match(r"^([^/\s]+)/([^#\s]+)#(\d+)$", ref)
+    if short:
+        return {"owner": short.group(1), "repo": short.group(2),
+                "number": int(short.group(3)), "target": short.group(3)}
+    if ref.isdigit():
+        return {"owner": None, "repo": None,
+                "number": int(ref), "target": ref}
+    raise ValueError(
+        f"could not parse PR reference {ref!r}: use a number, "
+        "owner/repo#123, or a https://github.com/owner/repo/pull/123 URL"
+    )
+
+
+def extract_test_contents_from_diff(diff_text):
+    """Collect added lines per test file from a unified diff."""
+    contents = {}
+    current = None
+    for line in (diff_text or "").splitlines():
+        if line.startswith("+++ "):
+            path = line[4:].strip()
+            if path.startswith("b/"):
+                path = path[2:]
+            current = path if is_test_file(path) else None
+            if current:
+                contents.setdefault(current, [])
+            continue
+        if current and line.startswith("+") and not line.startswith("+++"):
+            contents[current].append(line[1:])
+    return {path: "\n".join(lines) for path, lines in contents.items()}
+
+
+def _run_gh(runner, cmd):
+    try:
+        return runner(cmd, capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ValueError(f"could not run gh: {exc}") from exc
+
+
+def fetch_pr(ref, gh_repo=None, runner=None):
+    """Fetch PR metadata/diff via gh. Raises ValueError with a clear
+    message when gh is missing or unauthenticated. Never runs PR code."""
+    parsed = parse_pr_ref(ref)
+    if runner is None:
+        if not shutil.which("gh"):
+            raise ValueError(
+                "the --pr mode needs the GitHub CLI (gh), which was not "
+                "found on PATH. Install it from https://cli.github.com "
+                "and run `gh auth login`, or score your local change "
+                "with --repo instead."
+            )
+        runner = subprocess.run
+    repo = gh_repo
+    if not repo and parsed["owner"]:
+        repo = f"{parsed['owner']}/{parsed['repo']}"
+    base_cmd = ["gh", "pr"]
+    repo_args = ["--repo", repo] if repo else []
+
+    view = _run_gh(runner, base_cmd + ["view", parsed["target"], "--json",
+                                       "title,body,additions,deletions,files,url"]
+                   + repo_args)
+    if view.returncode != 0:
+        stderr = (view.stderr or "").strip()
+        if re.search(r"auth|login|not logged", stderr, re.IGNORECASE):
+            raise ValueError(
+                "gh is not authenticated. Run `gh auth login` first, "
+                f"then retry. (gh said: {stderr or 'authentication required'})"
+            )
+        raise ValueError(f"gh pr view failed: {stderr or 'unknown error'}")
+    try:
+        data = json.loads(view.stdout)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"could not parse gh pr view output: {exc}") from exc
+
+    files = [f.get("path", "") for f in data.get("files", []) if f.get("path")]
+
+    test_contents = {}
+    diff = _run_gh(runner, base_cmd + ["diff", parsed["target"]] + repo_args)
+    if diff.returncode == 0:
+        test_contents = extract_test_contents_from_diff(diff.stdout)
+
+    template_text = None
+    if repo:
+        for candidate in (".github/PULL_REQUEST_TEMPLATE.md",
+                          "docs/PULL_REQUEST_TEMPLATE.md",
+                          "PULL_REQUEST_TEMPLATE.md"):
+            api = _run_gh(runner, ["gh", "api",
+                                   f"repos/{repo}/contents/{candidate}",
+                                   "--jq", ".content"])
+            if api.returncode == 0 and api.stdout.strip():
+                try:
+                    template_text = base64.b64decode(
+                        api.stdout.strip()).decode("utf-8", errors="replace")
+                    break
+                except (ValueError, UnicodeDecodeError):
+                    template_text = None
+
+    return {
+        "title": data.get("title", ""),
+        "body": data.get("body") or "",
+        "files": files,
+        "additions": data.get("additions"),
+        "deletions": data.get("deletions"),
+        "test_contents": test_contents,
+        "template_text": template_text,
+    }
+
+
+# ---------------------------------------------------------------------------
+# CLI
+# ---------------------------------------------------------------------------
+
+def format_text(result):
+    if result["max_score"] == 100:
+        header = f"Mergeability Score: {result['score']}/{result['max_score']}"
+    else:
+        header = (f"Mergeability Score: {result['score']}/{result['max_score']} "
+                  f"({result['score_percent']}%)")
+    lines = [header, f"Verdict: {result['verdict']}", ""]
+    marks = {"pass": "PASS", "warn": "WARN", "fail": "FAIL"}
+    for check in result["checks"]:
+        lines.append(
+            f"[{marks[check['status']]}] {check['name']} "
+            f"({check['points']}/{check['max_points']}) — {check['detail']}"
+        )
+        if check["fix"] and check["status"] != "pass":
+            lines.append(f"       fix: {check['fix']}")
+    lines.append("")
+    lines.append(
+        "Note: this checks the shape of the change, not its correctness. "
+        "A high score means ready for human review, not guaranteed to merge."
+    )
+    return "\n".join(lines)
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(
+        prog="mergeable",
+        description="Score a pull request before a maintainer has to. "
+                    "Don't open PRs. Land them.",
+    )
+    parser.add_argument("--version", action="version",
+                        version=f"mergeable {__version__}")
+    parser.add_argument("--repo", help="path to a git repository; diff stats "
+                        "are read from git (working tree vs HEAD, or --base...HEAD). "
+                        "Changed test files are read for assertion checks and "
+                        "the repo's PR template is auto-discovered")
+    parser.add_argument("--base", help="base ref to diff against (with --repo), "
+                        "e.g. origin/main")
+    parser.add_argument("--files", help="comma-separated changed files "
+                        "(overrides --repo file list)")
+    parser.add_argument("--additions", type=int, help="lines added")
+    parser.add_argument("--deletions", type=int, help="lines deleted")
+    tests = parser.add_mutually_exclusive_group()
+    tests.add_argument("--tests-changed", action="store_true", default=None,
+                       help="tests were added or updated")
+    tests.add_argument("--no-tests-changed", action="store_false",
+                       dest="tests_changed", help="no tests were changed")
+    parser.add_argument("--description", help="path to a file containing the "
+                        "PR description (Markdown)")
+    parser.add_argument("--template", help="path to the repository's PR "
+                        "template file; the description is checked against "
+                        "its headings and checkboxes (auto-discovered with "
+                        "--repo unless --no-template)")
+    parser.add_argument("--no-template", action="store_true",
+                        help="skip PR-template auto-discovery")
+    parser.add_argument("--pr", help="secondary mode: score an open PR by "
+                        "number, owner/repo#123, or URL, using the gh CLI "
+                        "(metadata and diff only; PR code is never executed)")
+    parser.add_argument("--gh-repo", help="owner/repo for --pr when only a "
+                        "PR number is given")
+    parser.add_argument("--min-score", type=int, default=70,
+                        help="exit 0 only if the score percentage is at "
+                        "least this (default: 70)")
+    parser.add_argument("--json", action="store_true",
+                        help="output JSON instead of text")
+    return parser
+
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
+
+    files, additions, deletions = [], args.additions, args.deletions
+    description = ""
+    test_contents = {}
+    template_text = None
+    root = "."
+
+    if args.pr:
+        try:
+            pr = fetch_pr(args.pr, gh_repo=args.gh_repo)
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        files = pr["files"]
+        if additions is None:
+            additions = pr["additions"]
+        if deletions is None:
+            deletions = pr["deletions"]
+        description = pr["body"]
+        test_contents = pr["test_contents"]
+        if not args.no_template:
+            template_text = pr["template_text"]
+    elif args.repo:
+        root = args.repo
+        try:
+            repo_files, repo_add, repo_del = git_diff_stats(args.repo, args.base)
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        files = repo_files
+        if additions is None:
+            additions = repo_add
+        if deletions is None:
+            deletions = repo_del
+        if not args.no_template and not args.template:
+            template_path = find_pr_template(args.repo)
+            if template_path is not None:
+                try:
+                    template_text = template_path.read_text(
+                        encoding="utf-8", errors="replace")
+                except OSError:
+                    template_text = None
+    if args.files:
+        files = [f.strip() for f in args.files.split(",") if f.strip()]
+    if not args.pr:
+        # Read changed test files from disk so assertion quality can be
+        # checked; missing files simply skip that part of the check.
+        test_contents = read_test_contents(root, files)
+
+    if args.description:
+        try:
+            description = Path(args.description).read_text(encoding="utf-8")
+        except OSError as exc:
+            print(f"error: could not read description file: {exc}", file=sys.stderr)
+            return 2
+    if args.template:
+        try:
+            template_text = Path(args.template).read_text(encoding="utf-8")
+        except OSError as exc:
+            print(f"error: could not read template file: {exc}", file=sys.stderr)
+            return 2
+
+    result = score_change(
+        files=files,
+        additions=additions,
+        deletions=deletions,
+        tests_changed=args.tests_changed,
+        description=description,
+        test_contents=test_contents or None,
+        template_text=template_text,
+    )
+
+    if args.json:
+        print(json.dumps(result, indent=2))
+    else:
+        print(format_text(result))
+
+    return 0 if result["score_percent"] >= args.min_score else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
