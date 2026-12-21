@@ -23,13 +23,18 @@ command runs trusted tests in Docker.
 
 [Quickstart](#quickstart) · [What gets checked](#what-gets-checked) · [GitHub Action](#github-action) · [Agent setup](#agent-setup) · [Real examples](#real-examples) · [FAQ](#faq) · [Roadmap](ROADMAP.md)
 
+<p align="center">
+  <img src="assets/demo.gif" alt="mergeable demo: PR cards stamped closed, terminal checks, Mergeability Score" width="820">
+</p>
+
 ## Quickstart
 
-These instructions cover the 0.3.0 development code. The release badge
-links to the latest published GitHub release. Install this checkout with
-Python 3.11+, Git and pipx, or use the pip alternative below.
+Install from a checkout with Python 3.11+, Git and pipx, or use the
+pip alternative below.
 
 ```sh
+git clone https://github.com/MohamedO6/mergeable.git
+cd mergeable
 pipx install .
 mergeable playground
 ```
