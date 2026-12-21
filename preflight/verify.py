@@ -43,7 +43,10 @@ def verify(root, base, image, command, runner=subprocess.run):
     result = {"base": start, "head": tip, "tests": sorted(tests), "command": command}
     for key, revision in (("before", start), ("after", tip)):
         with tempfile.TemporaryDirectory() as tmp:
-            folder = Path(tmp).resolve()
+            # Keep the private parent at 0700. Mount only its readable child.
+            folder = Path(tmp).resolve() / "snapshot"
+            folder.mkdir()
+            folder.chmod(0o755)
             snapshot(root, revision, folder)
             if key == "before":
                 snapshot(root, tip, folder, tests)
