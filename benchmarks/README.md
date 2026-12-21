@@ -23,4 +23,5 @@ from two projects, omitted open PRs and did no manual labeling. This is a
 description check baseline. It does not measure predictive accuracy or causality.
 
 Run `python benchmarks/sample.py` to replace the CSV with a fresh API sample.
-The selection and edited PR descriptions can change over time.
+The saved flags were generated at commit `0d84cd8`. Later scoring changes,
+selection and edited PR descriptions may change the results.

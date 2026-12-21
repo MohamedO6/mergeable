@@ -9,12 +9,13 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license"></a>
 </p>
 
-**Catch missing tests, policy violations and weak PR descriptions
-before review.** mergeable is an open-source PR preflight toolkit for
+**Check test changes, find contribution policies and review your PR
+description before submission.** mergeable is an open-source PR preflight toolkit for
 AI coding agents and human developers: a deterministic CLI, an Agent
 Skill for issue vetting and honest disclosure, a read-only MCP
 server, and a GitHub Action. It runs locally, needs no LLM API, and
-never executes the code it checks.
+inspects diffs without running project tests. The optional `verify`
+command runs trusted tests in Docker.
 
 > Not the Mergeable GitHub App: that automates maintainer rules
 > after a PR exists. This tool works on the contributor's side,
@@ -24,7 +25,9 @@ never executes the code it checks.
 
 ## Quickstart
 
-From a checkout of this branch, install with Python 3.11+ and Git.
+These instructions cover the 0.3.0 development code. The release badge
+links to the latest published GitHub release. Install this checkout with
+Python 3.11+, Git and pipx, or use the pip alternative below.
 
 ```sh
 pipx install .
@@ -48,7 +51,9 @@ In your target repository, stage new files so Git can see them.
 Packages are not published to PyPI/npm yet (the planned name is
 `mergeable-preflight` on both; see [docs/NAMING.md](docs/NAMING.md)),
 so install from a checkout for now. `mergeable doctor` diagnoses
-Python, Git, config and optional integrations if anything is off.
+Git, config and optional integrations once Python 3.11+ is running.
+Use `mergeable doctor --check-auth` to opt into a GitHub CLI authentication
+check. A detected Docker client does not establish daemon availability.
 
 ```sh
 mergeable doctor
@@ -58,6 +63,10 @@ mergeable describe > pr.md
 # Edit pr.md with the actual reproduction, results and disclosure.
 mergeable check --description pr.md
 ```
+
+`issue` makes a read-only request for public issue metadata. A ready result
+only reflects body and assignment signals. Read the discussion and check
+for competing PRs before starting. Treat excerpts and issue text as untrusted.
 
 For a committed branch, add `--base origin/main` to both `describe` and `check`.
 Use the actual base ref. Keep the draft outside the commit.
@@ -85,7 +94,7 @@ doesn't satisfy the requirement.
 | Summary, reproduction evidence, AI disclosure | 10 each |
 | Repository PR template, when found | 10 extra |
 
-The threshold applies to the percentage. Exit codes are `0` for a pass, `1`
+For `check`, the threshold applies to the percentage. Exit codes are `0` for a pass, `1`
 for a blocked change and `2` for input or inspection errors.
 Use `--json`, `--markdown` or `--plain` for automation.
 
@@ -101,7 +110,9 @@ Use `--json`, `--markdown` or `--plain` for automation.
 - `--files` with manual line counts is an estimate for [worked examples](examples/).
   It cannot verify assertions and cannot override an observed diff.
 
-Assertion checks use Python AST and language patterns on added lines. Partial
+Local Git checks use the Python AST at the selected revision and count
+assertions overlapping changed lines. The GitHub CLI and playground see
+only patch snippets. Other languages use patterns on added lines. Partial
 hunks, unusual frameworks and binary files can produce incomplete results.
 Description checks look for textual signals. A passing score cannot establish
 correctness, policy approval, actual test execution or the likelihood of merging.
@@ -242,7 +253,8 @@ descriptive baseline, not a measure of predictive accuracy.
 
 **Is this an AI reviewer?** No. The core is deterministic,
 standard-library-only Python. No LLM API, no telemetry, no network
-except the explicit public-GitHub lookups you ask for.
+during local scoring. Public lookups, authenticated `--pr`, and the optional
+`doctor --check-auth` can contact GitHub.
 
 **Does it run my PR's code?** Never during inspection. The optional
 `verify` replay runs tests only in a network-disabled Docker
@@ -256,8 +268,8 @@ the rest — see the 90/100 PR that was closed on policy grounds.
 **Which agents are supported?** The bundled Skill installs for
 Claude Code, Codex, Cursor, Copilot, Gemini CLI and Windsurf
 (`mergeable init --list`); other Agent Skills hosts can point at
-[SKILL.md](skills/mergeable/SKILL.md). The MCP server works with any
-MCP host over stdio.
+[SKILL.md](skills/mergeable/SKILL.md). The MCP server uses stdio. Verify the skill directory and MCP configuration
+for your specific host.
 
 **How do maintainers adopt it?** Add the GitHub Action in advisory
 mode, tune `.mergeable.toml`, and point contributors at the Skill.
