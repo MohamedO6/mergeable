@@ -18,7 +18,9 @@ class ReviewScoring(unittest.TestCase):
 
     def test_comments_and_literals(self):
         for line in ("let x = 0; // expect(x).toBe(1)", "/*\nexpect(x).toBe(1)\n*/",
-                     "expect(false).toBe(false)", 'const msg = "expect(x).toBe(1)"'):
+                     "expect(false).toBe(false)", 'const msg = "expect(x).toBe(1)"',
+                     "const msg = `expect(x).toBe(1)`",
+                     "const msg = `line one\nexpect(x).toBe(1)`"):
             with self.subTest(line=line):
                 self.assertNotEqual(m.analyze_test_content("x.test.ts", line)["status"], "real")
         for line in ("expect(1).toBe(1); expect(f()).toBe(1)", "expect(url).toBe('https://host/')"):

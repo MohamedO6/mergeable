@@ -158,7 +158,11 @@ def doctor(root=".", check_auth=False):
         "installed for: " + ", ".join(installed) if installed
         else "not installed for any known agent",
         "" if installed else "Run `mergeable init` or `mergeable init --list`.")
-    if find_spec("mcp") is not None:
+    try:
+        mcp_found = find_spec("mcp") is not None
+    except (ImportError, ValueError):
+        mcp_found = False
+    if mcp_found:
         add("mcp extra", "pass", "mcp package detected")
     else:
         add("mcp extra", "warn", "not installed (optional)",

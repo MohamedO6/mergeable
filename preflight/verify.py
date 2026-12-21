@@ -19,7 +19,9 @@ def snapshot(root, revision, folder, only=None):
             raise ValueError("Verification currently requires regular files without submodules")
         parts = path.split("/")
         if any(part.lower() in ("", ".", "..", ".git") or "\\" in part
-               or ":" in part for part in parts):
+               or ":" in part or part.split(".")[0].upper() in
+               ("CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)),
+                *(f"LPT{i}" for i in range(1, 10))) for part in parts):
             raise ValueError("Unexpected snapshot path")
         target = (folder / path).resolve()
         if not target.is_relative_to(folder):
