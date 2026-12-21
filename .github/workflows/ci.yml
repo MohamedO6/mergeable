@@ -21,6 +21,12 @@ jobs:
       - run: python -m pip install .
       - run: mergeable init --target installed-skills
       - run: mergeable --version
+      - name: Check Node launcher
+        shell: bash
+        run: |
+          launcher=mergeable
+          if [[ "$RUNNER_OS" == "Windows" ]]; then launcher=mergeable.cmd; fi
+          npx --offline --yes --package=. "$launcher" --version | grep 'mergeable 0.3.0'
   replay:
     runs-on: ubuntu-latest
     steps:

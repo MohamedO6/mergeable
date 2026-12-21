@@ -24,7 +24,9 @@ For a one-off run from a checkout with uv, use `uvx --from . mergeable --help`.
 For an isolated Python environment, `python -m pip install .` also works.
 The core CLI uses only the standard library at runtime.
 With Node and Python installed, run `npx --package=. mergeable --help`
-from a checkout. The Node launcher forwards arguments to Python.
+from a checkout on macOS or Linux. On Windows use
+`npx.cmd --package=. mergeable.cmd --help` so the shell selects the npm
+launcher even when it recognizes the local `mergeable.py` as executable.
 
 In your target repository, stage new files so Git can see them.
 
