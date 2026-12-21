@@ -708,8 +708,13 @@ def extract_test_contents_from_diff(diff_text):
     """Collect added lines per test file from a unified diff."""
     contents = {}
     current = None
-    for line in (diff_text or "").splitlines():
-        if line.startswith("+++ "):
+    in_hunk = False
+    for line in (diff_text or "").split("\n"):
+        if line.startswith("diff --git "):
+            in_hunk, current = False, None
+        elif line.startswith("@@ "):
+            in_hunk = True
+        elif not in_hunk and line.startswith("+++ "):
             path = line[4:].strip()
             if path.startswith("b/"):
                 path = path[2:]
@@ -717,7 +722,7 @@ def extract_test_contents_from_diff(diff_text):
             if current:
                 contents.setdefault(current, [])
             continue
-        if current and line.startswith("+") and not line.startswith("+++"):
+        if current and line.startswith("+"):
             contents[current].append(line[1:])
     return {path: "\n".join(lines) for path, lines in contents.items()}
 
@@ -725,7 +730,14 @@ def extract_test_contents_from_diff(diff_text):
 def extract_deleted_test_files(diff_text):
     """Test files deleted by a unified diff (+++ /dev/null)."""
     deleted, previous = [], None
-    for line in (diff_text or "").splitlines():
+    in_hunk = False
+    for line in (diff_text or "").split("\n"):
+        if line.startswith("diff --git "):
+            in_hunk, previous = False, None
+        elif line.startswith("@@ "):
+            in_hunk = True
+        if in_hunk:
+            continue
         if line.startswith("--- "):
             previous = line[4:].strip()
             if previous.startswith("a/"):
@@ -773,9 +785,9 @@ def fetch_pr(ref, gh_repo=None, runner=None):
         if re.search(r"auth|login|not logged", stderr, re.IGNORECASE):
             raise ValueError(
                 "gh is not authenticated. Run `gh auth login` first, "
-                f"then retry. (gh said: {stderr or 'authentication required'})"
+                "then retry."
             )
-        raise ValueError(f"gh pr view failed: {stderr or 'unknown error'}")
+        raise ValueError(f"gh pr view failed (exit {view.returncode})")
     try:
         data = json.loads(view.stdout)
     except json.JSONDecodeError as exc:
@@ -783,17 +795,17 @@ def fetch_pr(ref, gh_repo=None, runner=None):
 
     files = [f.get("path", "") for f in data.get("files", []) if f.get("path")]
 
-    test_contents = {}
+    if not repo and data.get("url"):
+        info = parse_pr_ref(data["url"])
+        repo = f"{info['owner']}/{info['repo']}"
     diff = _run_gh(runner, base_cmd + ["diff", parsed["target"]] + repo_args)
     if diff.returncode:
-        raise ValueError("Cannot inspect PR diff: " + diff.stderr.strip())
+        raise ValueError(f"Cannot inspect PR diff (exit {diff.returncode})")
     test_contents = extract_test_contents_from_diff(diff.stdout)
 
     template_text = None
     if repo:
-        for candidate in (".github/PULL_REQUEST_TEMPLATE.md",
-                          "docs/PULL_REQUEST_TEMPLATE.md",
-                          "PULL_REQUEST_TEMPLATE.md"):
+        for candidate in TEMPLATE_CANDIDATES:
             api = _run_gh(runner, ["gh", "api",
                                    f"repos/{repo}/contents/{candidate}",
                                    "--jq", ".content"])
