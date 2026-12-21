@@ -1,5 +1,7 @@
 # Description signals in 200 closed PRs
 
+See also the [expanded 1,000-PR sample](EXPANDED.md), collected across ten projects.
+
 On 2026-12-21 the public GitHub API returned 100 closed PRs per
 repository, sorted by descending creation time. Creation dates in
 [the saved sample](sample.csv) span 2026-04-25 to 2026-11-02.

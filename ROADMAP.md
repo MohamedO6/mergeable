@@ -3,7 +3,7 @@
 Honest status: what exists, what is next, what is not promised.
 Nothing here is a release date commitment.
 
-## Shipped in 0.3.0 (development)
+## Shipped in 0.3.0
 
 - Deterministic scoring with required checks separated from the
   numeric score; empty diffs and unfinished descriptions block.
@@ -23,7 +23,7 @@ Nothing here is a release date commitment.
 - Publish `mergeable-preflight` to PyPI and npm so installation is
   one command (`uvx`, `pipx`, `npx`) instead of a checkout.
 - GitHub Action Marketplace listing with versioned tags.
-- Larger, manually labelled benchmark before any accuracy claims.
+- Manually label a stratified subset of the expanded 1,000-PR sample before making accuracy claims.
 - More agent-host setup guides, verified per host.
 
 ## Later / exploratory

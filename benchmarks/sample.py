@@ -1,4 +1,5 @@
 """Collect only public PR identifiers, outcomes and description check results."""
+import argparse
 import csv
 import json
 import sys
@@ -19,8 +20,18 @@ def collect(repo):
 
 
 if __name__ == "__main__":
-    rows = [row for repo in ("psf/requests", "pallets/flask") for row in collect(repo)]
-    with Path(__file__).with_name("sample.csv").open("w", newline="") as stream:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--expanded", action="store_true", help="sample ten projects")
+    parser.add_argument("--output", type=Path, default=None)
+    args = parser.parse_args()
+    repos = ("psf/requests", "pallets/flask")
+    if args.expanded:
+        repos += ("pytest-dev/pytest", "django/django", "pandas-dev/pandas",
+                  "expressjs/express", "vitejs/vite", "golang/go",
+                  "rust-lang/rust", "junit-team/junit-framework")
+    rows = [row for repo in repos for row in collect(repo)]
+    target = args.output or Path(__file__).with_name("expanded.csv" if args.expanded else "sample.csv")
+    with target.open("w", newline="", encoding="utf8") as stream:
         writer = csv.writer(stream, lineterminator="\n")
         writer.writerow(["repo", "number", "created", "merged", "summary", "evidence", "disclosure"])
         writer.writerows(rows)

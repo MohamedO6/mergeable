@@ -21,13 +21,23 @@ command runs trusted tests in Docker.
 > after a PR exists. This tool works on the contributor's side,
 > before the PR is opened. See [docs/NAMING.md](docs/NAMING.md).
 
-[Quickstart](#quickstart) · [What gets checked](#what-gets-checked) · [GitHub Action](#github-action) · [Agent setup](#agent-setup) · [Real examples](#real-examples) · [FAQ](#faq) · [Roadmap](ROADMAP.md)
+[Quickstart](#quickstart) · [What gets checked](#what-gets-checked) · [GitHub Action](#github-action) · [Agent setup](#agent-setup) · [1,000-PR sample](benchmarks/EXPANDED.md) · [FAQ](#faq) · [Roadmap](ROADMAP.md)
 
 <p align="center">
   <img src="assets/demo.gif" alt="mergeable demo: PR cards stamped closed, terminal checks, Mergeability Score" width="820">
 </p>
 
 ## Quickstart
+
+Try the released version with Git and Python 3.11+ installed.
+
+```sh
+pipx install 'git+https://github.com/MohamedO6/mergeable.git@v0.3.0'
+mergeable playground
+```
+
+For a temporary installation using uv, run
+`uvx --from git+https://github.com/MohamedO6/mergeable.git@v0.3.0 mergeable --version`.
 
 Install from a checkout with Python 3.11+, Git and pipx, or use the
 pip alternative below.
@@ -46,6 +56,14 @@ and custom rules, accepts up to 100 files and is subject to GitHub rate limits.
 For a one-off run from a checkout with uv, use `uvx --from . mergeable --help`.
 For an isolated Python environment, `python -m pip install .` also works.
 The core CLI uses only the standard library at runtime.
+On the development checkout, you can also preview a public PR directly
+without installing the GitHub CLI:
+
+```sh
+mergeable preview https://github.com/blue-yonder/tsfresh/pull/1148
+```
+
+Preview reports include the same limitations as the local playground.
 With Node and Python installed, run `npx --package=. mergeable --help`
 from a checkout on macOS or Linux. On Windows use
 `npx.cmd --package=. mergeable.cmd --help` so the shell selects the npm

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1 (development)
+
+- Recognize compound constant expressions and statically false branches in Python.
+- Exercise the Action, CLI, loopback playground and MCP tool contracts in integration tests.
+- Expand CI to macOS, run the optional MCP suite and build distribution artifacts.
+- Document a one-command Git installation while registry publication is pending.
+
 ## 0.3.0
 
 - Separate required checks from the score. Empty diffs and unfinished descriptions block submission.
