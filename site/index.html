@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Inspect a public pull request before review. Free, open-source Mergeable PR preview.">
+<meta property="og:title" content="Mergeable — Don't open PRs. Land them.">
+<meta property="og:description" content="Try the open-source PR readiness checker in your browser.">
+<meta property="og:image" content="https://raw.githubusercontent.com/MohamedO6/mergeable/main/assets/brand/social-preview.png">
+<title>Mergeable · PR readiness playground</title>
+<link rel="icon" href="favicon.ico">
+<link rel="stylesheet" href="style.css">
+<script defer src="app.js"></script>
+</head>
+<body>
+<header class="wrap"><a class="brand" href="./"><img src="logo-dark.svg" alt="" width="33" height="33">mergeable</a><nav><a href="https://github.com/MohamedO6/mergeable#quickstart">Install</a><a class="github" href="https://github.com/MohamedO6/mergeable">★ Star on GitHub</a></nav></header>
+<main class="wrap">
+<section class="hero">
+<div><h1>Don't open PRs.<br>Land them.</h1><p class="lead">See the checks a contributor can fix before asking a maintainer for review.</p><form id="form"><label for="pr">Public pull request URL</label><div class="input-row"><input required type="url" id="pr" placeholder="https://github.com/owner/repo/pull/123"><button type="submit" id="run">Analyze PR</button></div></form><div class="examples"><span>Try a real PR</span><button class="example" data-url="https://github.com/blue-yonder/tsfresh/pull/1148">tsfresh #1148</button><button class="example" data-url="https://github.com/skrub-data/skrub/pull/2502">skrub #2502</button></div><p class="small">Runs in your browser using the public GitHub API. No account or token. Checks five metadata signals. Use the CLI for the full Mergeability Score.</p></div>
+<div id="report" class="report" aria-live="polite"><div class="report-header"><span>PR metadata preview</span><span id="mode">Preview</span></div><div class="score"><strong id="score">—</strong><div><h2 id="result">Awaiting a PR</h2><p id="status">Enter a GitHub link to inspect five signals.</p></div></div><div id="progress" role="progressbar" aria-label="Score" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div></div></div><div id="checks"><div class="placeholder">Scope and size <span>—</span></div><div class="placeholder">Test assertions <span>—</span></div><div class="placeholder">Description and evidence <span>—</span></div><div class="placeholder">AI disclosure <span>—</span></div></div><div id="notes"></div><div class="report-actions" id="actions" hidden><button id="download">Download report</button><button id="share">Copy share link</button></div></div>
+</section>
+<section class="install"><div><h2>Take the workflow with you.</h2><p>Run Mergeable in your checkout, install the Agent Skill, or add the GitHub Action.</p></div><div class="terminal"><div class="terminal-bar">Stable release · Python 3.11+</div><code>pipx install git+https://github.com/MohamedO6/mergeable.git@v0.3.0</code><button id="copy">Copy</button></div></section>
+<section class="details"><article><h2>Evidence you can inspect</h2><p>The preview shows five metadata signals. The CLI adds assertion analysis, repository rules and the full score. Your reviewer still determines correctness.</p></article><article><h2>Work with your agent</h2><p>The open-source skill guides policy checks, reproduction and disclosure. The CLI and MCP interface give agents deterministic checks.</p><a href="https://github.com/MohamedO6/mergeable#agent-setup">Agent setup</a></article><article><h2>1,000 real PRs</h2><p>Explore the description signal dataset collected across ten projects, with the methodology and limitations.</p><a href="https://github.com/MohamedO6/mergeable/blob/main/benchmarks/EXPANDED.md">Read the sample</a></article></section>
+</main>
+<footer class="wrap"><a href="https://github.com/MohamedO6/mergeable">GitHub repository</a><span>MIT licensed · Open source</span></footer>
+</body></html>

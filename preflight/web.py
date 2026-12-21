@@ -18,7 +18,6 @@ def get(path):
 
 
 def analyze(url):
-    import mergeable
     match = re.fullmatch(r"https://github\.com/([\w-]+/[\w.-]+)/pull/([0-9]+)/?", url)
     if not match or not rules.valid_repo(match[1]) or int(match[2]) < 1:
         raise ValueError("Enter a public github.com pull request URL")
@@ -27,6 +26,14 @@ def analyze(url):
     if data["changed_files"] > 100:
         raise ValueError("For more than 100 files use the CLI")
     entries = get(api + "/files?per_page=100")
+    return score_public_patch(data, entries)
+
+
+def score_public_patch(data, entries):
+    """Score already fetched public metadata, usable in Python or a browser runtime."""
+    import mergeable
+    if data["changed_files"] > 100:
+        raise ValueError("For more than 100 files use the CLI")
     if len(entries) != data["changed_files"]:
         raise ValueError("Incomplete file list. Retry after the PR settles.")
     paths = [f["filename"] for f in entries]
