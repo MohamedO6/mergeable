@@ -1,11 +1,9 @@
-import json
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
 import mergeable
-from preflight import rules
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -49,6 +47,10 @@ class Snapshot(unittest.TestCase):
         result = self.check()
         self.assertEqual(result["decision"], "BLOCKED")
         self.assertEqual(result["checks"][3]["points"], 0)
+
+    def test_rename_is_not_new_evidence(self):
+        self.git("mv", self.test.name, "test_new.py")
+        self.assertEqual(self.check()["decision"], "BLOCKED")
 
     def test_unchanged_assertion(self):
         self.test.write_text(self.test.read_text() + "    assert True\n")

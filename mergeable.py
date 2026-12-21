@@ -687,8 +687,9 @@ def fetch_pr(ref, gh_repo=None, runner=None):
 
     test_contents = {}
     diff = _run_gh(runner, base_cmd + ["diff", parsed["target"]] + repo_args)
-    if diff.returncode == 0:
-        test_contents = extract_test_contents_from_diff(diff.stdout)
+    if diff.returncode:
+        raise ValueError("Cannot inspect PR diff: " + diff.stderr.strip())
+    test_contents = extract_test_contents_from_diff(diff.stdout)
 
     template_text = None
     if repo:
@@ -869,6 +870,10 @@ def main(argv=None):
             import html
             print("### Mergeable review\n\n<pre>" + html.escape(format_text(result)) + "</pre>")
         else:
+            if sys.stdout.isatty() and not args.plain:
+                filled = result["score_percent"] // 5
+                print("[" + "#" * filled + "-" * (20 - filled) + "]",
+                      f"{result['score_percent']}%")
             print(format_text(result))
         return int(result["decision"] == "BLOCKED")
     except (ValueError, OSError, subprocess.TimeoutExpired) as exc:

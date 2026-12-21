@@ -26,14 +26,18 @@ def diff(root, base=None, head="HEAD"):
         revs = [start, tip]
     else:
         revs = [tip]
-    return ["diff", "--no-ext-diff", "--no-textconv", "--no-renames", *revs]
+    return ["diff", "--no-ext-diff", "--no-textconv", "--find-renames", *revs]
 
 
 def stats(root, cmd):
     paths, added, removed = [], 0, 0
-    for row in git(root, *cmd, "--numstat", "-z", "--").split("\0"):
+    fields = iter(git(root, *cmd, "--numstat", "-z", "--").split("\0"))
+    for row in fields:
         if row:
             a, d, path = row.split("\t", 2)
+            if not path:
+                next(fields)  # pre-rename path
+                path = next(fields)
             paths.append(path)
             added += int(a) if a.isdigit() else 0
             removed += int(d) if d.isdigit() else 0
@@ -43,8 +47,18 @@ def stats(root, cmd):
 def additions(root, cmd, tests):
     """Only inspect added lines. A deletion or unchanged assertion earns no credit."""
     result = {}
+    if not tests:
+        return result
+    renames = {}
+    fields = iter(git(root, *cmd, "--name-status", "-z", "--").split("\0"))
+    for status in fields:
+        if status:
+            old = next(fields)
+            if status.startswith("R"):
+                renames[next(fields)] = old
     for path in tests:
-        patch = git(root, *cmd, "--unified=0", "--no-color", "--", path)
+        paths = [renames[path], path] if path in renames else [path]
+        patch = git(root, *cmd, "--unified=0", "--no-color", "--", *paths)
         hunk = False
         lines = []
         for line in patch.splitlines():

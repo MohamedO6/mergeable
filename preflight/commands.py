@@ -1,5 +1,6 @@
 """Interactive and agent-facing commands. No code execution during inspection."""
 import argparse
+import base64
 import json
 import re
 import shutil
@@ -19,7 +20,23 @@ def install(destination):
     return str(target)
 
 
-def policy(root):
+def public_files(repo):
+    from .web import get
+    if not re.fullmatch(r"[\w-]+/[\w.-]+", repo):
+        raise ValueError("Expected owner/repo")
+    tree = get(repo + "/git/trees/HEAD?recursive=1")
+    if tree.get("truncated"):
+        raise ValueError("Incomplete public tree. Use a local checkout.")
+    blobs = {item["path"]: item["sha"] for item in tree["tree"] if item["type"] == "blob"}
+
+    def load(path):
+        if path in blobs:
+            data = get(repo + "/git/blobs/" + blobs[path])
+            return base64.b64decode(data["content"]).decode("utf8", "replace")
+    return load
+
+
+def policy(root, public=None):
     """Quote policy text with provenance and leave interpretation to a human."""
     patterns = {
         "AI": r"\b(ai|llms?|copilot|chatgpt|generative)\b",
@@ -29,10 +46,11 @@ def policy(root):
         "new contributors": r"first.time|new contributor",
     }
     result = {key: [] for key in patterns}
+    load = public_files(public) if public else lambda path: git.read(root, path)
     for directory in ("", ".github/", "docs/"):
         for file in ("CONTRIBUTING.md", "AI_POLICY.md", "AGENTS.md", "PULL_REQUEST_TEMPLATE.md"):
             path = directory + file
-            for n, line in enumerate((git.read(root, path) or "").splitlines(), 1):
+            for n, line in enumerate((load(path) or "").splitlines(), 1):
                 for key, pattern in patterns.items():
                     if re.search(pattern, line, re.I):
                         result[key].append(f"{path}:{n} {line.strip()}")
@@ -66,11 +84,13 @@ def run(argv):
     if command == "verify":
         parser.add_argument("--image", required=True, help="trusted local Docker image with dependencies")
         parser.add_argument("test", nargs=argparse.REMAINDER)
+    if command == "policy":
+        parser.add_argument("public", nargs="?", help="public GitHub owner/repo")
     args = parser.parse_args(argv[1:])
     if command == "init":
         print(install(args.target))
     elif command == "policy":
-        print(json.dumps(policy(args.repo), indent=2, ensure_ascii=False))
+        print(json.dumps(policy(args.repo, args.public), indent=2, ensure_ascii=False))
     elif command == "describe":
         print(describe(args.repo, args.base))
     elif command == "verify":
