@@ -1,11 +1,26 @@
-# mergeable
+<p align="center">
+  <img src="assets/brand/banner.png" alt="mergeable — Don't open PRs. Land them." width="100%">
+</p>
 
-**Don't open PRs. Land them.**
+<p align="center">
+  <a href="https://github.com/MohamedO6/mergeable/actions/workflows/ci.yml"><img src="https://github.com/MohamedO6/mergeable/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/MohamedO6/mergeable/releases"><img src="https://img.shields.io/github/v/release/MohamedO6/mergeable" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/python-3.11%2B-blue" alt="Python 3.11+">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license"></a>
+</p>
 
-Check your diff, tests and description before asking a maintainer for review.
-Includes an Agent Skill for issue vetting, policy checks and honest disclosure.
+**Catch missing tests, policy violations and weak PR descriptions
+before review.** mergeable is an open-source PR preflight toolkit for
+AI coding agents and human developers: a deterministic CLI, an Agent
+Skill for issue vetting and honest disclosure, a read-only MCP
+server, and a GitHub Action. It runs locally, needs no LLM API, and
+never executes the code it checks.
 
-[Quickstart](#quickstart) · [GitHub Action](#github-action) · [Agent setup](#agent-setup) · [Examples](examples/) · [200-PR sample](benchmarks/)
+> Not the Mergeable GitHub App: that automates maintainer rules
+> after a PR exists. This tool works on the contributor's side,
+> before the PR is opened. See [docs/NAMING.md](docs/NAMING.md).
+
+[Quickstart](#quickstart) · [What gets checked](#what-gets-checked) · [GitHub Action](#github-action) · [Agent setup](#agent-setup) · [Real examples](#real-examples) · [FAQ](#faq) · [Roadmap](ROADMAP.md)
 
 ## Quickstart
 
@@ -30,8 +45,15 @@ launcher even when it recognizes the local `mergeable.py` as executable.
 
 In your target repository, stage new files so Git can see them.
 
+Packages are not published to PyPI/npm yet (the planned name is
+`mergeable-preflight` on both; see [docs/NAMING.md](docs/NAMING.md)),
+so install from a checkout for now. `mergeable doctor` diagnoses
+Python, Git, config and optional integrations if anything is off.
+
 ```sh
+mergeable doctor
 mergeable policy
+mergeable issue owner/repo#123
 mergeable describe > pr.md
 # Edit pr.md with the actual reproduction, results and disclosure.
 mergeable check --description pr.md
@@ -192,7 +214,61 @@ The result includes output excerpts. Review them for sensitive data before shari
 ## Real examples
 
 [Four historical PRs](examples/real-prs.md) include a contribution that scored
-90/100 and was closed on policy grounds. The [200-PR description sample](benchmarks/)
-examines how often the text checks match across two projects.
+90/100 and was closed on policy grounds — good shape is not enough if
+the project does not want the contribution, which is why the skill
+checks policy first. The [200-PR description sample](benchmarks/)
+examines how often the text checks match across two projects; it is a
+descriptive baseline, not a measure of predictive accuracy.
 
-[Watch the original v0.2 demo](assets/demo.mp4) · [Contribute](CONTRIBUTING.md) · [MIT license](LICENSE)
+[Watch the original v0.2 demo](assets/demo.mp4)
+
+## Limitations
+
+- The score measures the **shape** of a change: diff size, scope,
+  test assertions, description and template compliance. It cannot
+  establish correctness, policy approval, actual test execution, or
+  the likelihood of merging, and it does not claim to.
+- Assertion checks are heuristics (Python AST, cross-language
+  patterns on added lines). Partial hunks, unusual frameworks and
+  binary files can produce incomplete results.
+- Description checks look for textual signals; a determined author
+  can keyword-stuff past them. Required checks and blockers exist so
+  a high score never overrides a mandatory failure.
+- Policy lookup quotes public excerpts with line numbers and leaves
+  interpretation to a human. Missing matches are unknown, never
+  permission.
+
+## FAQ
+
+**Is this an AI reviewer?** No. The core is deterministic,
+standard-library-only Python. No LLM API, no telemetry, no network
+except the explicit public-GitHub lookups you ask for.
+
+**Does it run my PR's code?** Never during inspection. The optional
+`verify` replay runs tests only in a network-disabled Docker
+snapshot, only when you invoke it, and only for trusted code.
+
+**Will a high score get my PR merged?** No tool can promise that.
+A high score means the change is shaped like one a maintainer can
+review quickly. Policy, correctness and maintainer judgement decide
+the rest — see the 90/100 PR that was closed on policy grounds.
+
+**Which agents are supported?** The bundled Skill installs for
+Claude Code, Codex, Cursor, Copilot, Gemini CLI and Windsurf
+(`mergeable init --list`); other Agent Skills hosts can point at
+[SKILL.md](skills/mergeable/SKILL.md). The MCP server works with any
+MCP host over stdio.
+
+**How do maintainers adopt it?** Add the GitHub Action in advisory
+mode, tune `.mergeable.toml`, and point contributors at the Skill.
+Nothing is posted to your repository without your workflow asking
+for it.
+
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) · [Code of Conduct](CODE_OF_CONDUCT.md) ·
+[Support](SUPPORT.md) · [Security](SECURITY.md) · [Roadmap](ROADMAP.md) ·
+[Brand assets](assets/brand/) · [MIT license](LICENSE)
+
+If mergeable saved a maintainer a round of review on your PR, a star
+helps other contributors find it.

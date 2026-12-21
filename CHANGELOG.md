@@ -9,6 +9,12 @@
   a local public PR playground, an optional MCP server and opt-in Docker replay.
 - Keep manual estimates separate from observed changes. Manual file and count flags
   can no longer override Git or GitHub input.
+- Close audit false positives: self-equal, dead-branch and commented-out
+  assertions no longer count; keyword-stuffed descriptions no longer pass;
+  deleted test files surface as warnings; dependency updates may move lockfiles.
+- Add `mergeable doctor` and `mergeable issue` commands.
+- Brand identity (M-check mark, banner, social preview, icons), README
+  redesign, governance files and naming/package research.
 
 ## 0.2.0
 
