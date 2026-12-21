@@ -34,7 +34,7 @@ import textwrap
 
 from preflight import git, rules
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 
 # Files that almost never belong in a focused fix PR.
 GENERATED_PATTERNS = [
@@ -174,8 +174,35 @@ def _fixed_pair(a, b):
             or isinstance(a, ast.Name) and isinstance(b, ast.Name) and a.id == b.id)
 
 
-def _is_trivial_expr(node):
+def _constant_truth(node):
+    """Recognize constant conditions without evaluating project code."""
     if isinstance(node, ast.Constant):
+        return bool(node.value)
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+        value = _constant_truth(node.operand)
+        return None if value is None else not value
+    if isinstance(node, ast.BoolOp):
+        values = [_constant_truth(value) for value in node.values]
+        if isinstance(node.op, ast.Or):
+            return True if True in values else False if all(v is False for v in values) else None
+        return False if False in values else True if all(v is True for v in values) else None
+    if isinstance(node, ast.Compare) and len(node.comparators) == 1:
+        left, right = node.left, node.comparators[0]
+        if isinstance(left, ast.Constant) and isinstance(right, ast.Constant):
+            import operator
+            operations = {ast.Eq: operator.eq, ast.NotEq: operator.ne, ast.Lt: operator.lt,
+                          ast.LtE: operator.le, ast.Gt: operator.gt, ast.GtE: operator.ge}
+            operation = operations.get(type(node.ops[0]))
+            if operation:
+                try:
+                    return operation(left.value, right.value)
+                except TypeError:
+                    return None
+    return None
+
+
+def _is_trivial_expr(node):
+    if _constant_truth(node) is not None:
         return True
     if isinstance(node, ast.Compare) and len(node.comparators) == 1:
         return _fixed_pair(node.left, node.comparators[0])
@@ -193,10 +220,12 @@ def _live_nodes(tree):
     while stack:
         node = stack.pop()
         yield node
-        if isinstance(node, (ast.If, ast.While, ast.IfExp)) and isinstance(node.test, ast.Constant):
-            selected = node.body if node.test.value else node.orelse
-            stack.extend(selected if isinstance(selected, list) else [selected])
-            continue
+        if isinstance(node, (ast.If, ast.While, ast.IfExp)):
+            truth = _constant_truth(node.test)
+            if truth is not None:
+                selected = node.body if truth else node.orelse
+                stack.extend(selected if isinstance(selected, list) else [selected])
+                continue
         for _, value in ast.iter_fields(node):
             if isinstance(value, ast.AST):
                 stack.append(value)
@@ -230,7 +259,7 @@ def _analyze_python_assertions(text, changed=None):
             if re.match(r"assert[A-Z_]", name):
                 # unittest-style: self.assertEqual(...), assert_that(...)
                 if name in ("assertTrue", "assertFalse") and node.args \
-                        and isinstance(node.args[0], ast.Constant):
+                        and _constant_truth(node.args[0]) is not None:
                     trivial += 1
                 elif name in ("assertEqual", "assertEquals", "assertIs",
                               "assertAlmostEqual") and len(node.args) >= 2 \
@@ -863,7 +892,7 @@ def format_text(result):
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="mergeable",
-        epilog="Commands: check, policy, issue, describe, init, verify, doctor, mcp, playground. Use COMMAND --help for options.",
+        epilog="Commands: check, preview, policy, issue, describe, init, verify, doctor, mcp, playground. Use COMMAND --help for options.",
         description="Score a pull request before a maintainer has to. "
                     "Don't open PRs. Land them.",
     )
@@ -975,7 +1004,7 @@ def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     try:
         if argv and argv[0] in ("init", "policy", "issue", "describe", "verify",
-                                "doctor", "mcp", "playground"):
+                                "doctor", "mcp", "playground", "preview"):
             from preflight.commands import run
             return run(argv)
         if argv and argv[0] == "check":

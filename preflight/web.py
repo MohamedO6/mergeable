@@ -44,8 +44,13 @@ def analyze(url):
     result = mergeable.score_change(paths, data["additions"], data["deletions"],
                                     bool(tests), body, tests,
                                     deleted_test_files=deleted_tests)
-    return rules.decide(result, paths, data["additions"] + data["deletions"], body,
-                        rules.config(None), bool(paths) and all(map(mergeable.is_docs_file, paths)))
+    report = rules.decide(result, paths, data["additions"] + data["deletions"], body,
+                          rules.config(None), bool(paths) and all(map(mergeable.is_docs_file, paths)))
+    report["mode"] = "public-preview"
+    report["warnings"].append("Public patch preview: repository rules, PR templates and full test context are not inspected.")
+    if any("patch" not in entry for entry in entries):
+        report["warnings"].append("GitHub omitted one or more patches; assertion evidence may be incomplete.")
+    return report
 
 
 class Handler(BaseHTTPRequestHandler):

@@ -4,6 +4,15 @@ import mergeable as m
 
 
 class ReviewScoring(unittest.TestCase):
+    def test_constant_compound_expressions_and_dead_branches(self):
+        for source in ("assert 1 == 1 or f()", "self.assertTrue(1 == 1 or f())",
+                       "if False or False:\n    assert f()", "assert not False",
+                       "if not True:\n    assert f()", "assert f() and (2 < 1)"):
+            with self.subTest(source=source):
+                self.assertNotEqual(m.analyze_test_content("test_a.py", source)["status"], "real")
+        for source in ("assert f() and True", "assert f() or False", "assert f() == f()"):
+            self.assertEqual(m.analyze_test_content("test_a.py", source)["status"], "real")
+
     def test_python_unreachable_and_constant(self):
         for line in ("assert True or f()", "assert 1 < 2", "assert False",
                      "return\n    assert f()", "if True:\n        pass\n    else:\n        assert f()",

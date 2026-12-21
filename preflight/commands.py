@@ -227,6 +227,9 @@ def run(argv):
         parser.add_argument("--port", type=int, default=8765)
     elif command == "issue":
         parser.add_argument("ref", help="owner/repo#123")
+    elif command == "preview":
+        parser.add_argument("url", help="public GitHub PR URL")
+        parser.add_argument("--json", action="store_true")
     else:
         parser.add_argument("--repo", default=".")
     if command == "doctor":
@@ -262,6 +265,12 @@ def run(argv):
     elif command == "playground":
         from .web import serve
         serve(args.port)
+    elif command == "preview":
+        import mergeable
+        from .web import analyze
+        report = analyze(args.url)
+        print(json.dumps(report, indent=2) if args.json else mergeable.format_text(report))
+        return int(report["decision"] == "BLOCKED")
     elif command == "doctor":
         report = doctor(args.repo, args.check_auth)
         if args.json:
