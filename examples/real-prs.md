@@ -1,8 +1,12 @@
 # Real PRs, scored as-is
 
 These are real pull requests by this repo's author, scored after the
-fact with the secondary `--pr` mode on 2026-12-21. Scores are reported
-exactly as the tool produced them — including the uncomfortable one.
+fact with the secondary `--pr` mode on 2026-12-21, and re-verified
+unchanged with the 0.3.0 scoring engine the same day. Scores are
+reported exactly as the tool produced them — including the
+uncomfortable one. Base checks total 100; when a repo has a PR
+template, template compliance adds a further 10-point check, which is
+why aeon#4145 is scored out of 110 (83/110 = 75%).
 
 | PR | Outcome | Score | What the tool flagged |
 |---|---|---|---|

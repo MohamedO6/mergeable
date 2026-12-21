@@ -125,6 +125,11 @@ TRIVIAL_ASSERTION_PATTERNS = [
     r"expect\s*\(\s*(true|1)\s*\)\s*\.\s*to(Be|Equal|be|equal)\s*\(\s*(true|1)\s*\)",
     r"\bassert_equal\s*\(?\s*(true|1)\s*,\s*(true|1)\b",
     r"\bXCTAssertTrue\s*\(\s*true\s*\)",
+    # Identical literal arguments can never fail: assert.equal(1, 1),
+    # assert_eq!(1, 1), XCTAssertEqual("a", "a"), assertEqual(x, x) is
+    # handled by the Python AST path.
+    r"\b\w*[Aa]ssert\w*\s*(?:\.\w+)?\s*!?\s*\(\s*(\d+(?:\.\d+)?|true|false|\"[^\"]*\"|'[^']*')\s*,\s*\1\s*[,\)]",
+    r"\bexpect\s*\(\s*(\d+(?:\.\d+)?|\"[^\"]*\"|'[^']*')\s*\)\s*\.\s*to(?:Be|Equal)\s*\(\s*\1\s*\)",
 ]
 
 # Assertion idioms across common test frameworks.
@@ -173,6 +178,20 @@ def _is_trivial_expr(node):
     return False
 
 
+def _live_nodes(tree):
+    """Yield nodes outside constant-false branches (if False: / while 0:)."""
+    stack = [tree]
+    while stack:
+        node = stack.pop()
+        yield node
+        children = list(ast.iter_child_nodes(node))
+        if isinstance(node, (ast.If, ast.While)) \
+                and isinstance(node.test, ast.Constant) and not node.test.value:
+            dead = {id(child) for child in node.body}
+            children = [child for child in children if id(child) not in dead]
+        stack.extend(children)
+
+
 def _analyze_python_assertions(text):
     """Count (real, trivial) assertions via AST; None if unparseable."""
     try:
@@ -180,7 +199,7 @@ def _analyze_python_assertions(text):
     except SyntaxError:
         return None
     real = trivial = 0
-    for node in ast.walk(tree):
+    for node in _live_nodes(tree):
         if isinstance(node, ast.Assert):
             if _is_trivial_expr(node.test):
                 trivial += 1
@@ -194,6 +213,11 @@ def _analyze_python_assertions(text):
                 if name in ("assertTrue", "assertFalse") and node.args \
                         and isinstance(node.args[0], ast.Constant):
                     trivial += 1
+                elif name in ("assertEqual", "assertEquals", "assertIs",
+                              "assertAlmostEqual") and len(node.args) >= 2 \
+                        and ast.dump(node.args[0]) == ast.dump(node.args[1]):
+                    # assertEqual(1, 1) / assertEqual(x, x) can never fail.
+                    trivial += 1
                 else:
                     real += 1
             elif name == "raises":
@@ -204,6 +228,9 @@ def _analyze_python_assertions(text):
 def _analyze_generic_assertions(text):
     real = trivial = 0
     for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith(("//", "#", "*", "/*")):
+            continue  # commented-out assertions prove nothing
         if _matches(TRIVIAL_ASSERTION_PATTERNS, line):
             trivial += 1
         elif _matches(REAL_ASSERTION_PATTERNS, line):
@@ -287,7 +314,10 @@ def check_file_scope(files):
     )
 
 
-def check_unrelated_files(files):
+LOCKFILE_PATTERN = r"(^|/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|poetry\.lock|Cargo\.lock|Gemfile\.lock|composer\.lock)$"
+
+
+def check_unrelated_files(files, kind="auto"):
     maximum = 15
     if not files:
         return _check(
@@ -296,6 +326,9 @@ def check_unrelated_files(files):
             "Pass --repo or --files so the file list can be checked.",
         )
     generated, suspect, _ = classify_files(files)
+    if kind == "dependency":
+        # A dependency update is expected to move its lockfile.
+        generated = [f for f in generated if not re.search(LOCKFILE_PATTERN, f)]
     if generated:
         status = "fail" if len(generated) >= 2 else "warn"
         points = 0 if status == "fail" else maximum // 2
@@ -389,9 +422,17 @@ def check_description(description):
     words = len(text.split())
 
     summary_max = 10
-    if _has_section(text, ["summary", "what this changes", "what changed", "## what", "why"]):
+    if _has_section(text, ["summary", "what this changes", "what changed", "## what", "why"]) \
+            and words >= 20:
         summary = _check("description_summary", "pass", summary_max, summary_max,
                          "description has a summary/what/why section")
+    elif _has_section(text, ["summary", "what this changes", "what changed", "## what", "why"]):
+        # Headings alone are keyword stuffing, not a summary.
+        summary = _check(
+            "description_summary", "warn", summary_max // 2, summary_max,
+            f"description has summary wording but only {words} words of substance",
+            "Say what was broken and what this changes, in a few sentences.",
+        )
     elif words >= 40:
         summary = _check(
             "description_summary", "warn", summary_max // 2, summary_max,
@@ -414,7 +455,7 @@ def check_description(description):
         ["fail-to-pass", "fail to pass", "fails on", "passes with", "passes after",
          "after this", "test output", "evidence"],
     )
-    if has_repro and has_proof:
+    if has_repro and has_proof and words >= 20:
         evidence = _check("reproduction_evidence", "pass", evidence_max, evidence_max,
                           "description shows reproduction and before/after evidence")
     elif has_repro or has_proof:
@@ -568,7 +609,8 @@ def verdict_for(score_percent):
 
 def score_change(files=None, additions=None, deletions=None,
                  tests_changed=None, description="",
-                 test_contents=None, template_text=None):
+                 test_contents=None, template_text=None, kind="auto",
+                 deleted_test_files=None):
     """Score a change. Base checks total 100; when a PR template is
     supplied, template compliance adds a further 10-point check and the
     verdict is based on the percentage."""
@@ -576,7 +618,7 @@ def score_change(files=None, additions=None, deletions=None,
     checks = [
         check_diff_size(additions, deletions),
         check_file_scope(files),
-        check_unrelated_files(files),
+        check_unrelated_files(files, kind=kind),
         check_tests(files, tests_changed, test_contents=test_contents),
     ]
     checks.extend(check_description(description))
@@ -591,6 +633,7 @@ def score_change(files=None, additions=None, deletions=None,
         "score_percent": percent,
         "verdict": verdict_for(percent),
         "checks": checks,
+        "deleted_test_files": list(deleted_test_files or []),
     }
 
 
@@ -639,6 +682,21 @@ def extract_test_contents_from_diff(diff_text):
         if current and line.startswith("+") and not line.startswith("+++"):
             contents[current].append(line[1:])
     return {path: "\n".join(lines) for path, lines in contents.items()}
+
+
+def extract_deleted_test_files(diff_text):
+    """Test files deleted by a unified diff (+++ /dev/null)."""
+    deleted, previous = [], None
+    for line in (diff_text or "").splitlines():
+        if line.startswith("--- "):
+            previous = line[4:].strip()
+            if previous.startswith("a/"):
+                previous = previous[2:]
+        elif line.startswith("+++ ") and line[4:].strip() == "/dev/null":
+            if previous and is_test_file(previous):
+                deleted.append(previous)
+            previous = None
+    return deleted
 
 
 def _run_gh(runner, cmd):
@@ -714,6 +772,7 @@ def fetch_pr(ref, gh_repo=None, runner=None):
         "additions": data.get("additions"),
         "deletions": data.get("deletions"),
         "test_contents": test_contents,
+        "deleted_test_files": extract_deleted_test_files(diff.stdout),
         "template_text": template_text,
     }
 
@@ -732,6 +791,7 @@ def format_text(result):
     if "decision" in result:
         lines.insert(0, f"Decision: {result['decision']} ({result['mode']})")
         lines.extend(f"BLOCK: {reason}" for reason in result["blockers"])
+        lines.extend(f"WARN: {warning}" for warning in result.get("warnings", []))
     marks = {"pass": "PASS", "warn": "WARN", "fail": "FAIL"}
     for check in result["checks"]:
         lines.append(
@@ -807,6 +867,7 @@ def inspect_change(args, body=''):
     files = []
     added, deleted = args.additions, args.deletions
     contents = {}
+    deleted_tests = []
     observed = bool(args.repo or args.pr)
     if args.repo and args.pr:
         raise ValueError("Choose --repo or --pr")
@@ -818,12 +879,14 @@ def inspect_change(args, body=''):
         pr = fetch_pr(args.pr, gh_repo=args.gh_repo)
         files, added, deleted = pr["files"], pr["additions"], pr["deletions"]
         contents, description = pr["test_contents"], pr["body"]
+        deleted_tests = pr.get("deleted_test_files", [])
         if not args.no_template:
             template = pr["template_text"]
     elif args.repo:
         cmd = git.diff(root, args.base, args.head)
         files, added, deleted = git.stats(root, cmd)
         contents = git.additions(root, cmd, [f for f in files if is_test_file(f)])
+        deleted_tests = [f for f in git.deleted(root, cmd) if is_test_file(f)]
         if args.base:
             ref = git.commit(root, args.base)
         if not args.no_template and not args.template:
@@ -848,7 +911,8 @@ def inspect_change(args, body=''):
     if args.min_score is not None:
         settings["minimum"] = args.min_score
     result = score_change(files, added, deleted, bool(contents) if observed else args.tests_changed,
-                          description, contents, template)
+                          description, contents, template, kind=args.kind,
+                          deleted_test_files=deleted_tests)
     docs = bool(files) and all(map(is_docs_file, files))
     return rules.decide(result, files, (added or 0) + (deleted or 0), description,
                         settings, docs, observed, args.kind)

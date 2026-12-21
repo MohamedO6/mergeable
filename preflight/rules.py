@@ -78,8 +78,16 @@ def decide(result, files, lines, description, settings, docs, verified=True, kin
         raise ValueError("Minimum score must be between 0 and 100")
     if result["score_percent"] < settings["minimum"]:
         reasons.append(f"Below {settings['minimum']}% minimum.")
+    warnings = []
+    deleted_tests = result.get("deleted_test_files") or []
+    if deleted_tests:
+        # Removing coverage may be legitimate (replaced tests), but a
+        # reviewer should see it stated, not discover it in the diff.
+        warnings.append("Test file(s) deleted: " + ", ".join(deleted_tests[:5])
+                        + ". Say in the description what replaces their coverage.")
     result.update(decision="BLOCKED" if reasons else "PASS",
-                  blockers=reasons, minimum=settings["minimum"],
+                  blockers=reasons, warnings=warnings,
+                  minimum=settings["minimum"],
                   mode="diff" if verified else "estimate",
                   change_type=kind)
     if reasons:

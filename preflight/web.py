@@ -38,8 +38,12 @@ def analyze(url):
             if lines:
                 tests[path] = "\n".join(lines)
     body = data["body"] or ""
+    deleted_tests = [f["filename"] for f in entries
+                     if f.get("status") == "removed"
+                     and mergeable.is_test_file(f["filename"])]
     result = mergeable.score_change(paths, data["additions"], data["deletions"],
-                                    bool(tests), body, tests)
+                                    bool(tests), body, tests,
+                                    deleted_test_files=deleted_tests)
     return rules.decide(result, paths, data["additions"] + data["deletions"], body,
                         rules.config(None), bool(paths) and all(map(mergeable.is_docs_file, paths)))
 

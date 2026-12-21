@@ -48,6 +48,15 @@ class Snapshot(unittest.TestCase):
         self.assertEqual(result["decision"], "BLOCKED")
         self.assertEqual(result["checks"][3]["points"], 0)
 
+    def test_deleted_test_file_is_warned_not_silent(self):
+        self.test.unlink()
+        (self.root / "test_new.py").write_text(
+            "def test_new():\n    assert calc() == 2\n")
+        self.git("add", ".")
+        result = self.check()
+        self.assertEqual(result["deleted_test_files"], [self.test.name])
+        self.assertTrue(any("deleted" in w for w in result["warnings"]))
+
     def test_rename_is_not_new_evidence(self):
         self.git("mv", self.test.name, "test_new.py")
         self.assertEqual(self.check()["decision"], "BLOCKED")

@@ -71,6 +71,20 @@ def additions(root, cmd, tests):
     return result
 
 
+def deleted(root, cmd):
+    """Paths deleted by the diff (status D), renames excluded."""
+    result = []
+    fields = iter(git(root, *cmd, "--name-status", "-z", "--").split("\0"))
+    for status in fields:
+        if status:
+            path = next(fields)
+            if status.startswith("R"):
+                path = next(fields)
+            elif status == "D":
+                result.append(path)
+    return result
+
+
 def read(root, path, ref=None):
     """Read a policy file from a trusted revision or a repository-local regular file."""
     if ref:
