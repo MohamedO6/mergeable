@@ -16,9 +16,9 @@ issue-first rules, and closing external PRs on sight.
 your agent the discipline of a contributor whose work gets merged — and,
 just as importantly, when to stop and not open anything at all.
 
-![mergeable demo: a slop PR scores 10/100 and is stopped, a clean PR scores 100/100, fake tests and skipped templates are caught, and real PRs are scored as-is](assets/demo.gif)
+![mergeable demo: a flood of slop PRs hits the gate — policy, reproduction, tests, disclosure — a slop PR scores 10/100 and is stopped, a clean PR scores 91/100 and lands, and real PRs are scored as-is](assets/demo.gif)
 
-*32-second demo — also as [MP4](assets/demo.mp4).*
+*35-second demo with sound — also as [MP4](assets/demo.mp4).*
 
 Scored on real pull requests by this repo's author, exactly as the
 tool produced them ([full table and honest reading](examples/real-prs.md)):
