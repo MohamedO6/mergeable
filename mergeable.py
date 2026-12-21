@@ -30,7 +30,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-__version__ = "0.2.0"
+import textwrap
+
+from preflight import git, rules
+
+__version__ = "0.3.0"
 
 # Files that almost never belong in a focused fix PR.
 GENERATED_PATTERNS = [
@@ -172,7 +176,7 @@ def _is_trivial_expr(node):
 def _analyze_python_assertions(text):
     """Count (real, trivial) assertions via AST; None if unparseable."""
     try:
-        tree = ast.parse(text)
+        tree = ast.parse(textwrap.dedent(text))
     except SyntaxError:
         return None
     real = trivial = 0
@@ -379,7 +383,9 @@ def _has_section(text, keywords):
 
 def check_description(description):
     """Return the three description checks (summary, evidence, disclosure)."""
-    text = description or ""
+    text = rules.clean(description)
+    if rules.PLACEHOLDER.search(text):
+        text = ""
     words = len(text.split())
 
     summary_max = 10
@@ -504,6 +510,7 @@ def check_template_compliance(description, template_text):
             "PR template found but it has no headings or checkboxes to check",
             "Read the template yourself and cover what it asks for.",
         )
+    description = rules.clean(description)
     normalized_desc = _normalize(description)
     missing = []
     for req in requirements:
@@ -589,45 +596,7 @@ def score_change(files=None, additions=None, deletions=None,
 
 def git_diff_stats(repo, base=None):
     """Return (files, additions, deletions) from git, or raise ValueError."""
-    if base:
-        cmd = ["git", "-C", str(repo), "diff", "--numstat", f"{base}...HEAD"]
-    else:
-        cmd = ["git", "-C", str(repo), "diff", "--numstat", "HEAD"]
-    try:
-        result = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        raise ValueError(f"could not run git in {repo}: {exc}") from exc
-    if result.returncode != 0:
-        raise ValueError(
-            f"git diff failed in {repo}: {result.stderr.strip() or 'unknown error'}"
-        )
-    files, additions, deletions = [], 0, 0
-    for line in result.stdout.splitlines():
-        parts = line.split("\t")
-        if len(parts) < 3:
-            continue
-        added, removed, path = parts[0], parts[1], parts[-1]
-        files.append(path)
-        if added.isdigit():
-            additions += int(added)
-        if removed.isdigit():
-            deletions += int(removed)
-    return files, additions, deletions
-
-
-def read_test_contents(root, files):
-    """Read changed test files from disk (for assertion checks)."""
-    contents = {}
-    for path in files:
-        if not is_test_file(path):
-            continue
-        candidate = Path(root) / path
-        if candidate.is_file():
-            try:
-                contents[path] = candidate.read_text(encoding="utf-8", errors="replace")
-            except OSError:
-                continue
-    return contents
+    return git.stats(repo, git.diff(repo, base))
 
 
 # ---------------------------------------------------------------------------
@@ -759,6 +728,9 @@ def format_text(result):
         header = (f"Mergeability Score: {result['score']}/{result['max_score']} "
                   f"({result['score_percent']}%)")
     lines = [header, f"Verdict: {result['verdict']}", ""]
+    if "decision" in result:
+        lines.insert(0, f"Decision: {result['decision']} ({result['mode']})")
+        lines.extend(f"BLOCK: {reason}" for reason in result["blockers"])
     marks = {"pass": "PASS", "warn": "WARN", "fail": "FAIL"}
     for check in result["checks"]:
         lines.append(
@@ -811,94 +783,96 @@ def build_parser():
                         "(metadata and diff only; PR code is never executed)")
     parser.add_argument("--gh-repo", help="owner/repo for --pr when only a "
                         "PR number is given")
-    parser.add_argument("--min-score", type=int, default=70,
+    parser.add_argument("--min-score", type=int, default=None,
                         help="exit 0 only if the score percentage is at "
                         "least this (default: 70)")
     parser.add_argument("--json", action="store_true",
                         help="output JSON instead of text")
+    parser.add_argument("--profile", choices=["standard", "strict", "relaxed"])
+    parser.add_argument("--head", default="HEAD", help="tip to compare with --base")
+    parser.add_argument("--markdown", action="store_true", help="write a Markdown report")
+    parser.add_argument("--plain", action="store_true", help="plain terminal output")
     return parser
 
 
-def main(argv=None):
-    args = build_parser().parse_args(argv)
-
-    files, additions, deletions = [], args.additions, args.deletions
+def inspect_change(args):
+    root = args.repo or "."
+    ref = None
+    template = None
     description = ""
-    test_contents = {}
-    template_text = None
-    root = "."
-
+    files = []
+    added, deleted = args.additions, args.deletions
+    contents = {}
+    observed = bool(args.repo or args.pr)
+    if args.repo and args.pr:
+        raise ValueError("Choose --repo or --pr")
+    if args.head != "HEAD" and not args.base or args.base and not args.repo:
+        raise ValueError("--head requires --base and --base requires --repo")
+    if observed and any(v is not None for v in (args.files, added, deleted, args.tests_changed)):
+        raise ValueError("Manual estimates cannot override a Git or GitHub diff")
     if args.pr:
-        try:
-            pr = fetch_pr(args.pr, gh_repo=args.gh_repo)
-        except ValueError as exc:
-            print(f"error: {exc}", file=sys.stderr)
-            return 2
-        files = pr["files"]
-        if additions is None:
-            additions = pr["additions"]
-        if deletions is None:
-            deletions = pr["deletions"]
-        description = pr["body"]
-        test_contents = pr["test_contents"]
+        pr = fetch_pr(args.pr, gh_repo=args.gh_repo)
+        files, added, deleted = pr["files"], pr["additions"], pr["deletions"]
+        contents, description = pr["test_contents"], pr["body"]
         if not args.no_template:
-            template_text = pr["template_text"]
+            template = pr["template_text"]
     elif args.repo:
-        root = args.repo
-        try:
-            repo_files, repo_add, repo_del = git_diff_stats(args.repo, args.base)
-        except ValueError as exc:
-            print(f"error: {exc}", file=sys.stderr)
-            return 2
-        files = repo_files
-        if additions is None:
-            additions = repo_add
-        if deletions is None:
-            deletions = repo_del
+        cmd = git.diff(root, args.base, args.head)
+        files, added, deleted = git.stats(root, cmd)
+        contents = git.additions(root, cmd, [f for f in files if is_test_file(f)])
+        if args.base:
+            ref = git.commit(root, args.base)
         if not args.no_template and not args.template:
-            template_path = find_pr_template(args.repo)
-            if template_path is not None:
-                try:
-                    template_text = template_path.read_text(
-                        encoding="utf-8", errors="replace")
-                except OSError:
-                    template_text = None
-    if args.files:
+            if ref:
+                for name in TEMPLATE_CANDIDATES:
+                    template = git.read(root, name, ref)
+                    if template is not None:
+                        break
+            else:
+                path = find_pr_template(root)
+                if path:
+                    template = git.read(root, path.relative_to(root))
+    elif args.files:
         files = [f.strip() for f in args.files.split(",") if f.strip()]
-    if not args.pr:
-        # Read changed test files from disk so assertion quality can be
-        # checked; missing files simply skip that part of the check.
-        test_contents = read_test_contents(root, files)
-
     if args.description:
-        try:
-            description = Path(args.description).read_text(encoding="utf-8")
-        except OSError as exc:
-            print(f"error: could not read description file: {exc}", file=sys.stderr)
-            return 2
+        description = Path(args.description).read_text(encoding="utf-8")
     if args.template:
-        try:
-            template_text = Path(args.template).read_text(encoding="utf-8")
-        except OSError as exc:
-            print(f"error: could not read template file: {exc}", file=sys.stderr)
-            return 2
+        template = Path(args.template).read_text(encoding="utf-8")
+    if min(added or 0, deleted or 0) < 0:
+        raise ValueError("Diff counts cannot be negative")
+    settings = rules.config(root if args.repo else None, ref, args.profile)
+    if args.min_score is not None:
+        settings["minimum"] = args.min_score
+    result = score_change(files, added, deleted, bool(contents) if observed else args.tests_changed,
+                          description, contents, template)
+    docs = bool(files) and all(map(is_docs_file, files))
+    return rules.decide(result, files, (added or 0) + (deleted or 0), description,
+                        settings, docs, observed)
 
-    result = score_change(
-        files=files,
-        additions=additions,
-        deletions=deletions,
-        tests_changed=args.tests_changed,
-        description=description,
-        test_contents=test_contents or None,
-        template_text=template_text,
-    )
 
-    if args.json:
-        print(json.dumps(result, indent=2))
-    else:
-        print(format_text(result))
-
-    return 0 if result["score_percent"] >= args.min_score else 1
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    try:
+        if argv and argv[0] in ("init", "policy", "describe", "verify", "mcp", "playground"):
+            from preflight.commands import run
+            return run(argv)
+        if argv and argv[0] == "check":
+            argv.pop(0)
+            if not any(v.split("=")[0] in ("--repo", "--files", "--pr") for v in argv):
+                argv.extend(["--repo", "."])
+        args = build_parser().parse_args(argv)
+        result = inspect_change(args)
+        if args.json:
+            print(json.dumps(result, indent=2))
+        elif args.markdown:
+            import html
+            print("### Mergeable review\n\n<pre>" + html.escape(format_text(result)) + "</pre>")
+        else:
+            print(format_text(result))
+        return int(result["decision"] == "BLOCKED")
+    except (ValueError, OSError, subprocess.TimeoutExpired) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":
