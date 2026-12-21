@@ -16,6 +16,23 @@ issue-first rules, and closing external PRs on sight.
 your agent the discipline of a contributor whose work gets merged — and,
 just as importantly, when to stop and not open anything at all.
 
+![mergeable demo: a slop PR scores 10/100 and is stopped, a clean PR scores 100/100, fake tests and skipped templates are caught, and real PRs are scored as-is](assets/demo.gif)
+
+*28-second demo — also as [MP4](assets/demo.mp4).*
+
+Scored on real pull requests by this repo's author, exactly as the
+tool produced them ([full table and honest reading](examples/real-prs.md)):
+
+| PR | Outcome | Score |
+|---|---|---|
+| [tsfresh#1148](https://github.com/blue-yonder/tsfresh/pull/1148) | merged | 95/100 |
+| [aeon#4145](https://github.com/aeon-toolkit/aeon/pull/4145) | merged | 83/110 |
+| [pymoo#840](https://github.com/the-dual-space/pymoo/pull/840) | merged | 75/100 |
+| [skrub#2502](https://github.com/skrub-data/skrub/pull/2502) | closed on policy grounds | 90/100 |
+
+That last row is the point: good shape is not enough if the project
+does not want the contribution. The skill checks policy first.
+
 ## What it does
 
 1. **Policy gate** — reads the repo's contributing guide and AI /
