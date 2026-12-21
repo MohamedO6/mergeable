@@ -750,6 +750,7 @@ def format_text(result):
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="mergeable",
+        epilog="Commands: check, policy, describe, init, verify, mcp, playground. Use COMMAND --help for options.",
         description="Score a pull request before a maintainer has to. "
                     "Don't open PRs. Land them.",
     )
@@ -795,11 +796,11 @@ def build_parser():
     return parser
 
 
-def inspect_change(args):
+def inspect_change(args, body=''):
     root = args.repo or "."
     ref = None
     template = None
-    description = ""
+    description = body
     files = []
     added, deleted = args.additions, args.deletions
     contents = {}

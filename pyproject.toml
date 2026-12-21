@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mergeable-preflight"
+version = "0.3.0"
+description = "Check pull request evidence, scope and test changes before review"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+
+[project.urls]
+Repository = "https://github.com/MohamedO6/mergeable"
+
+[project.optional-dependencies]
+mcp = ["mcp>=1.12,<2"]
+
+[project.scripts]
+mergeable = "mergeable:main"
+
+[tool.setuptools]
+py-modules = ["mergeable"]
+packages = ["preflight", "preflight.skill"]
+
+[tool.setuptools.package-dir]
+"preflight.skill" = "skills/mergeable"
+
+[tool.setuptools.package-data]
+"preflight.skill" = ["SKILL.md", "references/*.md"]
+preflight = ["*.html"]

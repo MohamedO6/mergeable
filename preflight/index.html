@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mergeable · PR playground</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f7ff;color:#172449;font:17px/1.5 system-ui;margin:auto;width:min(1080px,90%)}
+header,form,nav{display:flex;align-items:center;gap:12px}header{padding:28px 0;font-size:22px;font-weight:760}
+a{color:#254cdb}header a{margin-left:auto;font-size:15px;font-weight:500}
+main{display:grid;grid-template-columns:1fr 1fr;gap:6%;margin:8vh auto 5vh}
+h1{font-size:clamp(45px,5.8vw,79px);letter-spacing:-.065em;line-height:1.02;margin:0 0 28px}
+p{max-width:42ch}form{background:white;border:1px solid #a3b3d9;border-radius:12px;padding:6px;margin:32px 0 12px}
+input,button{font:inherit;border:none;background:white;padding:12px;min-width:0}input{flex:1;font-size:15px}
+button{background:#254cdb;color:white;border-radius:8px;cursor:pointer;font-weight:600;font-size:15px}
+button:disabled{opacity:.6}nav button{background:none;padding:0;color:#254cdb;text-decoration:underline}
+small{display:block;margin:26px 0;color:#52617e}
+section{padding:24px 32px;border-radius:18px;background:#172449;color:white;align-self:start}
+h2{margin:0 0 16px;font-size:23px}article{position:relative;padding:0 0 19px 26px;border-left:2px solid #6478a3}
+article:last-child{border:none;padding-bottom:0}article:before{content:'';position:absolute;left:-8px;top:5px;background:#97a9cb;width:14px;height:14px;border-radius:50%}
+.pass:before{background:#77e1bf}.fail:before{background:#ff917f}.warn:before{background:#ffd075}
+article span{float:right;font:15px/1.6 monospace}article p{color:#cdd9f3;margin:4px 0;font-size:14px;overflow-wrap:anywhere}
+@media(max-width:800px){main{display:block;margin:4vh 0}section{padding:22px}nav{flex-wrap:wrap}}
+</style>
+<header><svg width="34" height="36" viewBox="0 0 34 36" aria-hidden="true" stroke="#254cdb" stroke-width="3.6" fill="none"><path d="M7 7v21M27 7Q27 19 7 20"/><circle cx="7" cy="6" r="4" fill="white"/><circle cx="27" cy="6" r="4" fill="white"/><circle cx="7" cy="29" r="4" fill="white"/></svg>mergeable<a href="https://github.com/MohamedO6/mergeable">View on GitHub</a></header>
+<main><div><h1>Ready for<br>review?</h1>
+<p>Check a public pull request for missing tests, unclear evidence and changes outside its scope.</p>
+<form><input aria-label="Public GitHub PR URL" placeholder="https://github.com/…/pull/123" required type="url"><button>Check PR</button></form>
+<nav><button id="example">Try tsfresh #1148</button><button id="copy" hidden>Copy report</button></nav>
+<small>Uses the public GitHub API. No token or checkout. Preview covers up to 100 files and skips repository-specific templates and rules.</small></div>
+<section aria-live="polite"><h2>Review checklist</h2><div id="checks"><article>Scope and size<p>How much will the reviewer need to read?</p></article><article>Tests<p>Do the added lines contain assertions?</p></article><article>Description<p>Is the change explained and reproducible?</p></article><article>Disclosure<p>Does the author explain AI use?</p></article></div></section></main>
+<script>
+const q=s=>document.querySelector(s),form=q('form'),field=q('input'),copy=q('#copy'),box=q('#checks'),title=q('h2')
+q('#example').onclick=()=>{field.value='https://github.com/blue-yonder/tsfresh/pull/1148';form.requestSubmit()}
+copy.onclick=async()=>{await navigator.clipboard.writeText(q('section').innerText);copy.textContent='Copied'}
+form.onsubmit=async e=>{
+ e.preventDefault();copy.hidden=true;form.querySelector('button').disabled=q('#example').disabled=true
+ title.textContent='Reading changes…';box.replaceChildren()
+ try{
+ const data=await (await fetch('/check?url='+encodeURIComponent(field.value.trim()))).json()
+ if(data.error)throw Error(data.error)
+ title.textContent=data.decision+' · '+data.score_percent+'%'
+ for(const check of data.checks){
+ const row=document.createElement('article'),pts=document.createElement('span'),p=document.createElement('p')
+ row.className=check.status;pts.textContent=check.points+'/'+check.max_points
+ p.textContent=check.detail+(check.fix?' '+check.fix:'')
+ row.append(pts,check.name.replaceAll('_',' '),p);box.append(row)}
+ for(const reason of data.blockers){const p=document.createElement('p');p.textContent=reason;box.append(p)}
+ copy.textContent='Copy report';copy.hidden=false
+ }catch(err){title.textContent='Could not read this PR';box.textContent=err.message}
+ finally{form.querySelector('button').disabled=q('#example').disabled=false}
+}
+</script></html>

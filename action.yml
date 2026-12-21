@@ -1,0 +1,25 @@
+name: Mergeable PR preflight
+description: Check a PR diff and description without running its code
+inputs:
+  mode:
+    description: advisory or enforce
+    default: advisory
+  min-score:
+    description: Minimum percentage, optional override of repository settings
+    default: ""
+outputs:
+  score:
+    description: Percentage
+    value: ${{ steps.review.outputs.score }}
+  decision:
+    description: PASS or BLOCKED
+    value: ${{ steps.review.outputs.decision }}
+runs:
+  using: composite
+  steps:
+    - id: review
+      shell: bash
+      env:
+        REVIEW_MODE: ${{ inputs.mode }}
+        REVIEW_MINIMUM: ${{ inputs.min-score }}
+      run: python -I "$GITHUB_ACTION_PATH/action.py"
