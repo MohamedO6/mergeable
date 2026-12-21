@@ -24,7 +24,7 @@ command runs trusted tests in Docker.
 [Try the public playground](https://mohamedo6.github.io/mergeable/) · [Quickstart](#quickstart) · [GitHub Action](#github-action) · [Agent setup](#agent-setup) · [1,000-PR sample](benchmarks/EXPANDED.md) · [FAQ](#faq)
 
 <p align="center">
-  <a href="https://mohamedo6.github.io/mergeable/"><img src="assets/brand/playground-preview.png" alt="Live public PR metadata preview with test-file, scope, description and disclosure signals" width="920"></a>
+  <a href="https://mohamedo6.github.io/mergeable/"><img src="assets/brand/playground-preview.png" alt="Mergeable playground showing a saved report from tsfresh PR #1148, with scope, test-file, description and disclosure signals" width="920"></a>
 </p>
 
 Try a public PR from your browser without installing anything. The site shows

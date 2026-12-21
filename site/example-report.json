@@ -1,0 +1,55 @@
+{
+  "source": "https://github.com/blue-yonder/tsfresh/pull/1148",
+  "label": "blue-yonder/tsfresh #1148",
+  "captured": "2026-12-21",
+  "report": {
+    "decision": "4 of 5 signals present",
+    "score_percent": 80,
+    "checks": [
+      {
+        "name": "focused scope",
+        "status": "pass",
+        "points": 1,
+        "max_points": 1,
+        "detail": "2 changed files.",
+        "fix": ""
+      },
+      {
+        "name": "small diff",
+        "status": "pass",
+        "points": 1,
+        "max_points": 1,
+        "detail": "9 added and deleted lines.",
+        "fix": ""
+      },
+      {
+        "name": "test file changes",
+        "status": "pass",
+        "points": 1,
+        "max_points": 1,
+        "detail": "1 test file with added lines. Assertions were not verified.",
+        "fix": ""
+      },
+      {
+        "name": "description length",
+        "status": "pass",
+        "points": 1,
+        "max_points": 1,
+        "detail": "162 visible words in the PR body.",
+        "fix": ""
+      },
+      {
+        "name": "disclosure wording",
+        "status": "warn",
+        "points": 0,
+        "max_points": 1,
+        "detail": "Checked for explicit AI-use wording.",
+        "fix": "Follow the project's disclosure policy."
+      }
+    ],
+    "blockers": [],
+    "warnings": [
+      "Browser metadata preview only. For assertion-level checks, repository configuration and full scoring, use the Mergeable CLI."
+    ]
+  }
+}

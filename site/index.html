@@ -3,24 +3,109 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Inspect a public pull request before review. Free, open-source Mergeable PR preview.">
+<meta name="description" content="Inspect public pull requests, run deterministic preflight checks, and give maintainers a clearer change to review.">
 <meta property="og:title" content="Mergeable — Don't open PRs. Land them.">
-<meta property="og:description" content="Try the open-source PR readiness checker in your browser.">
+<meta property="og:description" content="The open-source PR preflight for developers and coding agents. Try a real pull request in seconds.">
 <meta property="og:image" content="https://raw.githubusercontent.com/MohamedO6/mergeable/main/assets/brand/social-preview.png">
-<title>Mergeable · PR readiness playground</title>
+<title>Mergeable — Don't open PRs. Land them.</title>
 <link rel="icon" href="favicon.ico">
+<link rel="preload" href="space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script defer src="app.js"></script>
 </head>
 <body>
-<header class="wrap"><a class="brand" href="./"><img src="logo-dark.svg" alt="" width="33" height="33">mergeable</a><nav><a href="https://github.com/MohamedO6/mergeable#quickstart">Install</a><a class="github" href="https://github.com/MohamedO6/mergeable">★ Star on GitHub</a></nav></header>
-<main class="wrap">
-<section class="hero">
-<div><h1>Don't open PRs.<br>Land them.</h1><p class="lead">See the checks a contributor can fix before asking a maintainer for review.</p><form id="form"><label for="pr">Public pull request URL</label><div class="input-row"><input required type="url" id="pr" placeholder="https://github.com/owner/repo/pull/123"><button type="submit" id="run">Analyze PR</button></div></form><div class="examples"><span>Try a real PR</span><button class="example" data-url="https://github.com/blue-yonder/tsfresh/pull/1148">tsfresh #1148</button><button class="example" data-url="https://github.com/skrub-data/skrub/pull/2502">skrub #2502</button></div><p class="small">Runs in your browser using the public GitHub API. No account or token. Checks five metadata signals. Use the CLI for the full Mergeability Score.</p></div>
-<div id="report" class="report" aria-live="polite"><div class="report-header"><span>PR metadata preview</span><span id="mode">Preview</span></div><div class="score"><strong id="score">—</strong><div><h2 id="result">Awaiting a PR</h2><p id="status">Enter a GitHub link to inspect five signals.</p></div></div><div id="progress" role="progressbar" aria-label="Score" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div></div></div><div id="checks"><div class="placeholder">Scope and size <span>—</span></div><div class="placeholder">Test assertions <span>—</span></div><div class="placeholder">Description and evidence <span>—</span></div><div class="placeholder">AI disclosure <span>—</span></div></div><div id="notes"></div><div class="report-actions" id="actions" hidden><button id="download">Download report</button><button id="share">Copy share link</button></div></div>
-</section>
-<section class="install"><div><h2>Take the workflow with you.</h2><p>Run Mergeable in your checkout, install the Agent Skill, or add the GitHub Action.</p></div><div class="terminal"><div class="terminal-bar">Stable release · Python 3.11+</div><code>pipx install git+https://github.com/MohamedO6/mergeable.git@v0.3.1</code><button id="copy">Copy</button></div></section>
-<section class="details"><article><h2>Evidence you can inspect</h2><p>The preview shows five metadata signals. The CLI adds assertion analysis, repository rules and the full score. Your reviewer still determines correctness.</p></article><article><h2>Work with your agent</h2><p>The open-source skill guides policy checks, reproduction and disclosure. The CLI and MCP interface give agents deterministic checks.</p><a href="https://github.com/MohamedO6/mergeable#agent-setup">Agent setup</a></article><article><h2>1,000 real PRs</h2><p>Explore the description signal dataset collected across ten projects, with the methodology and limitations.</p><a href="https://github.com/MohamedO6/mergeable/blob/main/benchmarks/EXPANDED.md">Read the sample</a></article></section>
+<a class="skip-link" href="#workspace">Skip to PR preview</a>
+<header class="wrap masthead">
+  <a class="brand" href="./"><img src="logo-light.svg" alt="" width="36" height="36">mergeable<span class="brand-dot">.</span></a>
+  <nav aria-label="Main navigation">
+    <a class="nav-link" href="#setup">Get started</a>
+    <a class="nav-link" href="https://github.com/MohamedO6/mergeable/blob/main/benchmarks/EXPANDED.md">Research</a>
+    <a class="github" href="https://github.com/MohamedO6/mergeable">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .9a11.1 11.1 0 0 0-3.51 21.63c.56.1.76-.24.76-.54v-2.07c-3.1.67-3.75-1.31-3.75-1.31-.51-1.29-1.24-1.63-1.24-1.63-1.02-.69.08-.68.08-.68 1.12.08 1.71 1.15 1.71 1.15 1 1.71 2.62 1.21 3.26.93.1-.72.39-1.21.71-1.49-2.47-.28-5.06-1.23-5.06-5.48 0-1.21.43-2.2 1.15-2.98-.12-.28-.5-1.41.11-2.94 0 0 .94-.3 3.06 1.14A10.6 10.6 0 0 1 12 6.26c.95 0 1.89.13 2.78.38 2.12-1.44 3.06-1.14 3.06-1.14.61 1.53.23 2.66.11 2.94.72.78 1.15 1.77 1.15 2.98 0 4.26-2.6 5.2-5.08 5.48.4.35.76 1.03.76 2.08v3.01c0 .3.2.65.76.54A11.1 11.1 0 0 0 12 .9Z"/></svg>
+      <span>Star on GitHub</span>
+      <svg class="star" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m10 2 2.4 4.8 5.3.8-3.8 3.7.9 5.3L10 14.1l-4.8 2.5.9-5.3-3.8-3.7 5.3-.8L10 2Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+    </a>
+  </nav>
+</header>
+<main>
+  <div class="hero-shell">
+    <section class="hero wrap">
+      <div class="pitch">
+        <a class="release" href="https://github.com/MohamedO6/mergeable/releases/tag/v0.3.1">
+          <span class="release-dot" aria-hidden="true"></span> v0.3.1 <span class="release-sep"></span> Open source <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+        <h1>Don't open PRs.<br>Land them<span class="headline-dot">.</span></h1>
+        <p class="lead">Make the next pull request easier to review. Mergeable gives contributors and coding agents a repeatable workflow for checking a change before submission.</p>
+        <div class="hero-actions">
+          <a class="primary-link" href="#workspace">Try a PR <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11M10 5l5 5-5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+          <a class="text-link" href="#setup">Install the CLI <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></a>
+        </div>
+        <div class="workflow" aria-label="Mergeable workflow">
+          <div class="workflow-track">
+            <span class="workflow-node open"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="6" cy="5" r="2.2" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="19" r="2.2" stroke="currentColor" stroke-width="1.8"/><path d="M6 7.5v9M17 4v9a4 4 0 0 1-4 4H9m5-10 3-3 3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span class="workflow-line"></span>
+            <span class="workflow-node current"><img src="logo-light.svg" alt="" width="24" height="24"></span>
+            <span class="workflow-line dashed"></span>
+            <span class="workflow-node review"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="4" width="14" height="16" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="m8 12 2.5 2.5L16 9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          </div>
+          <div class="workflow-labels"><span>Your change</span><strong>Preflight</strong><span>Human review</span></div>
+        </div>
+        <div class="assurance"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2.5 16 5v5c0 3.6-2.2 5.8-6 7.5-3.8-1.7-6-3.9-6-7.5V5l6-2.5Z" stroke="currentColor" stroke-width="1.5"/><path d="m7 10 2 2 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg> Read-only preview. No account or API token needed.</div>
+      </div>
+      <div class="workbench" id="workspace">
+        <div class="workbench-bar"><span class="workbench-title"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m8 6-5 6 5 6m8-12 5 6-5 6M14 4l-4 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> PR playground</span><span class="live-label"><span></span> Public GitHub data</span></div>
+        <div class="query-panel">
+          <form id="form">
+            <label for="pr">Pull request URL</label>
+            <div class="input-row">
+              <svg class="link-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m10 13 4-4M8 15l-1 1a4.2 4.2 0 1 1-6-6l4-4a4.2 4.2 0 0 1 6 0m2 12a4.2 4.2 0 0 0 6 0l4-4a4.2 4.2 0 0 0-6-6l-1 1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              <input required type="url" id="pr" placeholder="https://github.com/owner/repo/pull/123" autocomplete="off" spellcheck="false">
+              <button type="submit" id="run">Analyze <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11M10 5l5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            </div>
+          </form>
+          <div class="examples"><span>Try live</span><button class="example" data-url="https://github.com/blue-yonder/tsfresh/pull/1148">tsfresh #1148</button><button class="example" data-url="https://github.com/skrub-data/skrub/pull/2502">skrub #2502</button></div>
+        </div>
+        <section id="report" class="report" aria-label="Preview results">
+          <div class="report-header">
+            <a id="subject" href="https://github.com/blue-yonder/tsfresh/pull/1148">Public PR preview</a>
+            <span id="mode">Preview</span>
+          </div>
+          <div class="score" aria-live="polite">
+            <div class="score-number"><strong id="score">—</strong><span>of 5 signals</span></div>
+            <div class="score-info"><h2 id="result">Awaiting a PR</h2><p id="status">Enter a GitHub link to inspect metadata.</p><div id="progress" role="progressbar" aria-label="Metadata signals present" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div></div></div></div>
+          </div>
+          <div class="check-heading"><span>Preflight checks</span><span>Result</span></div>
+          <div id="checks">
+            <div class="placeholder">Focused scope <span>—</span></div>
+            <div class="placeholder">Small diff <span>—</span></div>
+            <div class="placeholder">Test file changes <span>—</span></div>
+            <div class="placeholder">Description length <span>—</span></div>
+            <div class="placeholder">Disclosure wording <span>—</span></div>
+          </div>
+          <div class="report-bottom">
+            <div id="notes"><p>Five metadata signals. Full assertion checks and scoring are available in the CLI.</p></div>
+            <div class="report-actions" id="actions" hidden><button id="download" type="button"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 3v10m-4-4 4 4 4-4M4 15v2h12v-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg> Report</button><button id="share" type="button"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 11 12 7m-5 6-1 1a3 3 0 1 1-4-4l4-4a3 3 0 0 1 4 0m0 8a3 3 0 0 0 4 0l4-4a3 3 0 0 0-4-4l-1 1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg> Share</button></div>
+          </div>
+        </section>
+      </div>
+    </section>
+  </div>
+  <section class="wrap setup" id="setup">
+    <div class="setup-copy"><h2>Bring preflight to your workflow.</h2><p>Use the full CLI with your own checkout, give your agent the skill, or add the GitHub Action.</p></div>
+    <div class="terminal">
+      <div class="terminal-bar"><span><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4 5 5 5-5 5m7 0h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> Terminal</span><span>Python 3.11+</span></div>
+      <div class="command"><span aria-hidden="true">$</span><code>pipx install git+https://github.com/MohamedO6/mergeable.git@v0.3.1</code><button id="copy" type="button">Copy</button></div>
+      <div class="terminal-links"><a href="https://github.com/MohamedO6/mergeable#quickstart">CLI setup</a><a href="https://github.com/MohamedO6/mergeable#agent-setup">Agent Skill / MCP</a><a href="https://github.com/MohamedO6/mergeable#github-action">GitHub Action</a></div>
+    </div>
+  </section>
+  <section class="research-shell">
+    <div class="wrap research">
+      <div class="research-stat"><span class="stat-number">1,000</span><span>real pull requests<br>across 10 projects</span></div>
+      <div class="research-copy"><h2>Grounded in real contributions.</h2><p>Explore the dataset of public PR description signals, its collection method, and its limitations.</p></div>
+      <a class="research-link" href="https://github.com/MohamedO6/mergeable/blob/main/benchmarks/EXPANDED.md">Explore the sample <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 15 15 5M7 5h8v8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+    </div>
+  </section>
 </main>
-<footer class="wrap"><a href="https://github.com/MohamedO6/mergeable">GitHub repository</a><span>MIT licensed · Open source</span></footer>
-</body></html>
+<footer class="wrap footer"><a class="brand footer-brand" href="./"><img src="logo-light.svg" alt="" width="26" height="26">mergeable<span class="brand-dot">.</span></a><span>MIT licensed. Built for open source.</span><a href="https://github.com/MohamedO6/mergeable">View source</a></footer>
+</body>
+</html>

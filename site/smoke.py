@@ -1,4 +1,5 @@
 """Check the live metadata UI and report download without live GitHub calls."""
+import os
 import sys
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -19,20 +20,39 @@ if __name__ == "__main__":
                {"filename": "test_calc.py", "status": "added", "additions": 1, "patch": "+assert calc() == 2"}]
     try:
         with sync_playwright() as playwright:
-            browser = playwright.chromium.launch()
-            page = browser.new_page(viewport={"width": 1440, "height": 900})
+            browser = playwright.chromium.launch(channel=os.getenv("MERGEABLE_TEST_BROWSER") or None)
+            page = browser.new_page(viewport={"width": 1440, "height": 900},
+                                    permissions=["clipboard-read", "clipboard-write"])
             page.context.route("https://api.github.com/**", lambda route: route.fulfill(
                 status=200, json=entries if "/files?" in route.request.url else data,
                 headers={"access-control-allow-origin": "*"}))
             page.goto(f"http://127.0.0.1:{server.server_port}")
+            page.wait_for_function("document.querySelector('#mode').textContent === 'Saved example'")
+            assert page.locator("#result").inner_text() == "4 of 5 signals present"
+            assert page.locator("#status").inner_text().startswith("Captured ")
+            assert page.evaluate("document.fonts.ready.then(() => document.fonts.check('700 24px Space Grotesk'))")
+            for width, height in ((1440, 900), (1024, 768), (768, 1024), (375, 812)):
+                page.set_viewport_size({"width": width, "height": height})
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+            page.set_viewport_size({"width": 1440, "height": 900})
             page.locator(".example").first.click()
             page.wait_for_function("!document.querySelector('#run').disabled", timeout=90000)
             result = page.locator("#result").inner_text()
             assert result == "5 of 5 signals present", page.locator("#status").inner_text()
+            assert page.locator("#mode").inner_text() == "Live preview"
+            assert page.locator("#score").inner_text() == "5"
             assert page.locator("#checks .check").count() == 5
             with page.expect_download() as download:
                 page.locator("#download").click()
             assert download.value.suggested_filename == "mergeable-report.md"
+            page.locator("#share").click()
+            assert "pr=" in page.evaluate("navigator.clipboard.readText()")
+            page.locator("#copy").click()
+            assert page.evaluate("navigator.clipboard.readText()").startswith("pipx install")
+            page.locator("#pr").fill("https://example.com")
+            page.locator("#run").click()
+            assert page.locator("#result").inner_text() == "Could not analyze PR"
+            assert not page.locator("#actions").is_visible()
             page.set_viewport_size({"width": 390, "height": 844})
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             print("Static browser preview and report download passed")
