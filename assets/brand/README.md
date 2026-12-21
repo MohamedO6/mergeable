@@ -1,17 +1,20 @@
 # mergeable brand assets
 
-The mark is an **M whose right half lands as a check**: the branch
-merges, the gate passes. One idea, readable at 16 px, works in one
-colour.
+The mark is **CONVERGE**: two branches — violet for your branch, green
+for main — merge into one node and land on a single point. It is the
+merge itself, drawn once. The app icon and favicon use **THE SEAL**,
+the same glyph set in a rounded tile.
 
 | File | Use |
 | --- | --- |
 | `logo-dark.svg` | Primary mark on dark backgrounds |
 | `logo-light.svg` | Primary mark on light backgrounds |
-| `logo-mono.svg` | Single-colour (`currentColor`), no tile |
-| `banner.png` | README banner, 1600×560 |
+| `logo-mono.svg` | Single-colour (`currentColor`) |
+| `seal.svg` | App-icon / favicon glyph master |
+| `banner.png` | README banner, 1600×500 |
 | `social-preview.png` | GitHub social preview, 1200×630 (upload in repo Settings → Social preview) |
 | `social-square.png` | Square social posts, 1080×1080 |
+| `terminal-card.png` | Terminal demo card, 1600×1000 |
 | `icon-512.png`, `icon-192.png` | App icons |
 | `favicon.ico` | 16/32/48 px favicon |
 
@@ -19,20 +22,18 @@ colour.
 
 | Token | Hex | Use |
 | --- | --- | --- |
-| Ink | `#0B1220` | Backgrounds, text on light |
-| Paper | `#F8FAFC` | Text on dark, light tile |
-| Signal green | `#22C55E` | The check, pass states, tagline |
-| Green (light bg) | `#16A34A` | Check on light backgrounds |
-| Slate | `#64748B` | Secondary text |
+| Ink | `#0B0F14` | Backgrounds |
+| Paper | `#F7F8F7` | Text on dark, node centre |
+| Branch violet | `#7C5CFF` | Your branch |
+| Main green | `#12D67C` | Main, the merge node, pass states, tagline |
+| Slate | `#94A3B8` | Secondary text |
 
-Typography: Noto Sans Bold for the wordmark and headlines, Noto Sans
-Regular for supporting text, a monospace face for terminal output.
-The wordmark is always lowercase `mergeable`.
+Typography: Inter for the wordmark and headlines, JetBrains Mono for
+terminal output. The wordmark is always lowercase `mergeable`.
 
-Clear space: keep at least the width of the M's left stem around the
-tile. Minimum size: 16 px for the tile mark; below that, use the mono
-mark. Do not recolour the check, rotate the mark, or place the dark
-tile on busy photography.
+Clear space: keep at least the width of one branch stroke around the
+mark. Minimum size: 16 px. Do not recolour the branches, rotate the
+mark, or place it on busy photography.
 
-The SVG files are stroke-based masters (26-unit stroke on a 256 grid);
-expand strokes to outlines before print or embroidery production.
+The SVG files are stroke-based masters on a 256 grid; expand strokes
+to outlines before print or embroidery production.
