@@ -77,7 +77,7 @@ TEST_PATTERNS = [
     r"(^|/)test_[^/]+\.(c|cc|cpp|cxx)$",
 ]
 
-DOCS_PATTERNS = [r"\.(md|rst|txt)$", r"(^|/)docs?/"]
+DOCS_PATTERNS = [r"\.(md|mdx|rst|adoc|txt)$"]
 
 
 def _matches(patterns, path):
@@ -208,14 +208,17 @@ def _live_nodes(tree):
                         break
 
 
-def _analyze_python_assertions(text):
+def _analyze_python_assertions(text, changed=None):
     """Count (real, trivial) assertions via AST; None if unparseable."""
     try:
-        tree = ast.parse(textwrap.dedent(text))
+        tree = ast.parse(text if changed is not None else textwrap.dedent(text))
     except SyntaxError:
         return None
     real = trivial = 0
     for node in _live_nodes(tree):
+        if changed is not None and isinstance(node, (ast.Assert, ast.Call)):
+            if changed.isdisjoint(range(node.lineno, node.end_lineno + 1)):
+                continue
         if isinstance(node, ast.Assert):
             if _is_trivial_expr(node.test):
                 trivial += 1
@@ -279,7 +282,9 @@ def analyze_test_content(path, text):
     "empty" means no assertions were found at all.
     """
     counts = None
-    if path.endswith(".py"):
+    if isinstance(text, git.PythonDiff):
+        counts = _analyze_python_assertions(text.source, text.changed) or (0, 0)
+    elif path.endswith(".py"):
         counts = _analyze_python_assertions(text or "")
     if counts is None:
         counts = _analyze_generic_assertions(text or "", path)
@@ -920,7 +925,8 @@ def inspect_change(args, body=''):
     elif args.repo:
         cmd = git.diff(root, args.base, args.head)
         files, added, deleted = git.stats(root, cmd)
-        contents = git.additions(root, cmd, [f for f in files if is_test_file(f)])
+        contents = git.additions(root, cmd, [f for f in files if is_test_file(f)],
+                                 revision=cmd[-1] if args.base else None)
         deleted_tests = [f for f in git.deleted(root, cmd) if is_test_file(f)]
         if args.base:
             ref = git.commit(root, args.base)

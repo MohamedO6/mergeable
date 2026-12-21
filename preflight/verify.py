@@ -43,7 +43,8 @@ def verify(root, base, image, command, runner=subprocess.run):
     diff = git.diff(root, base)
     start, tip = diff[-2:]
     paths = git.stats(root, diff)[0]
-    tests = set(git.additions(root, diff, [p for p in paths if mergeable.is_test_file(p)]))
+    tests = set(git.additions(root, diff, [p for p in paths if mergeable.is_test_file(p)],
+                              revision=tip))
     if not tests:
         raise ValueError("No new or updated test files to replay")
     result = {"base": start, "head": tip, "tests": sorted(tests), "command": command}

@@ -42,7 +42,7 @@ form.onsubmit=async e=>{
  row.className=check.status;pts.textContent=check.points+'/'+check.max_points
  p.textContent=check.detail+(check.fix?' '+check.fix:'')
  row.append(pts,check.name.replaceAll('_',' '),p);box.append(row)}
- for(const reason of data.blockers){const p=document.createElement('p');p.textContent=reason;box.append(p)}
+ for(const reason of [...data.blockers,...data.warnings]){const p=document.createElement('p');p.textContent=reason;box.append(p)}
  copy.textContent='Copy report';copy.hidden=false
  }catch(err){title.textContent='Could not read this PR';box.textContent=err.message}
  finally{form.querySelector('button').disabled=q('#example').disabled=false}

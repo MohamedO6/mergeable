@@ -1,6 +1,14 @@
 """Read tracked changes without executing project code or external diff drivers."""
+import re
 import subprocess
+from dataclasses import dataclass
 from pathlib import Path
+
+
+@dataclass(frozen=True)
+class PythonDiff:
+    source: str
+    changed: set[int]
 
 
 def git(root, *args):
@@ -44,7 +52,7 @@ def stats(root, cmd):
     return paths, added, removed
 
 
-def additions(root, cmd, tests):
+def additions(root, cmd, tests, *, revision=None):
     """Only inspect added lines. A deletion or unchanged assertion earns no credit."""
     result = {}
     if not tests:
@@ -59,15 +67,25 @@ def additions(root, cmd, tests):
     for path in tests:
         paths = [renames[path], path] if path in renames else [path]
         patch = git(root, *cmd, "--unified=0", "--no-color", "--", *paths)
-        hunk = False
+        number = None
+        changed = set()
         lines = []
         for line in patch.splitlines():
-            if line.startswith("@@ "):
-                hunk = True
-            elif hunk and line.startswith("+"):
+            header = re.match(r"^@@ -[0-9,]+ \+(\d+)", line)
+            if header:
+                number = int(header[1])
+            elif number is not None and line.startswith("+"):
                 lines.append(line[1:])
+                changed.add(number)
+                number += 1
+            elif number is not None and line.startswith(" "):
+                number += 1
         if lines:
-            result[path] = "\n".join(lines)
+            if path.endswith(".py"):
+                # Preserve enclosing control flow without crediting unchanged assertions.
+                result[path] = PythonDiff(read(root, path, revision) or "", changed)
+            else:
+                result[path] = "\n".join(lines)
     return result
 
 

@@ -65,6 +65,25 @@ class Snapshot(unittest.TestCase):
         self.test.write_text(self.test.read_text() + "    assert True\n")
         self.assertEqual(self.check()["decision"], "BLOCKED")
 
+    def test_existing_dead_branch(self):
+        self.test.write_text("def test_old():\n    if False:\n        pass\n")
+        self.commit()
+        self.test.write_text("def test_old():\n    if False:\n        assert calc() == 2\n")
+        self.assertEqual(self.check()["decision"], "BLOCKED")
+
+    def test_changed_multiline_assertion(self):
+        self.test.write_text("def test_old():\n    assert (\n        calc() == 1\n    )\n")
+        self.commit()
+        self.test.write_text("def test_old():\n    assert (\n        calc() == 2\n    )\n")
+        self.assertEqual(self.check()["decision"], "PASS")
+
+    def test_documentation_only_does_not_include_executable_code(self):
+        self.git("restore", "calc.py")
+        (self.root / "docs").mkdir()
+        (self.root / "docs/build.py").write_text("print('build')\n")
+        self.git("add", ".")
+        self.assertEqual(self.check()["decision"], "BLOCKED")
+
     def test_commit_is_stable(self):
         self.test.write_text("def test_new():\n    assert True\n")
         self.commit()

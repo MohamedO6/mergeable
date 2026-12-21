@@ -51,7 +51,8 @@ def build(root):
         """Inspect added assertions without running arbitrary test commands."""
         cmd = git.diff(root, base)
         paths = git.stats(root, cmd)[0]
-        tests = git.additions(root, cmd, [p for p in paths if mergeable.is_test_file(p)])
+        tests = git.additions(root, cmd, [p for p in paths if mergeable.is_test_file(p)],
+                              revision=cmd[-1] if base else None)
         return {path: mergeable.analyze_test_content(path, text) for path, text in tests.items()}
 
     return server
