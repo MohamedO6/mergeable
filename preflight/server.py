@@ -37,9 +37,9 @@ def build(root):
     @server.tool()
     def mergeable_check_issue(repository: str, number: int) -> dict:
         """Read public GitHub issue state, labels and assignment. No posting."""
-        import re
+        from .rules import valid_repo
         from .web import get
-        if not re.fullmatch(r"[\w-]+/[\w.-]+", repository) or number < 1:
+        if not valid_repo(repository) or number < 1:
             raise ValueError("Expected owner/repo and a positive issue number")
         item = get(f"{repository}/issues/{number}")
         return dict(state=item["state"], is_pull_request="pull_request" in item,

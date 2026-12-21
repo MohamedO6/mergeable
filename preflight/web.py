@@ -20,7 +20,7 @@ def get(path):
 def analyze(url):
     import mergeable
     match = re.fullmatch(r"https://github\.com/([\w-]+/[\w.-]+)/pull/([0-9]+)/?", url)
-    if not match:
+    if not match or not rules.valid_repo(match[1]) or int(match[2]) < 1:
         raise ValueError("Enter a public github.com pull request URL")
     api = match[1] + "/pulls/" + match[2]
     data = get(api)

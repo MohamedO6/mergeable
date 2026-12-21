@@ -685,17 +685,14 @@ def git_diff_stats(repo, base=None):
 def parse_pr_ref(ref):
     """Parse a PR number, owner/repo#123, or GitHub PR URL."""
     ref = str(ref).strip()
-    url = re.match(r"https?://github\.com/([^/]+)/([^/]+)/pull/(\d+)", ref)
-    if url:
-        return {"owner": url.group(1), "repo": url.group(2),
-                "number": int(url.group(3)), "target": ref}
-    short = re.match(r"^([^/\s]+)/([^#\s]+)#(\d+)$", ref)
-    if short:
-        return {"owner": short.group(1), "repo": short.group(2),
-                "number": int(short.group(3)), "target": short.group(3)}
-    if ref.isdigit():
-        return {"owner": None, "repo": None,
-                "number": int(ref), "target": ref}
+    url = re.fullmatch(r"https?://github\.com/([^/]+/[^/]+)/pull/([1-9][0-9]*)/?", ref)
+    match = url or re.fullmatch(r"([^#]+)#([1-9][0-9]*)", ref)
+    if match and rules.valid_repo(match[1]):
+        owner, repo = match[1].split("/")
+        return {"owner": owner, "repo": repo, "number": int(match[2]),
+                "target": ref if url else match[2]}
+    if re.fullmatch(r"[1-9][0-9]*", ref):
+        return {"owner": None, "repo": None, "number": int(ref), "target": ref}
     raise ValueError(
         f"could not parse PR reference {ref!r}: use a number, "
         "owner/repo#123, or a https://github.com/owner/repo/pull/123 URL"
@@ -756,6 +753,8 @@ def fetch_pr(ref, gh_repo=None, runner=None):
             )
         runner = subprocess.run
     repo = gh_repo
+    if repo and not rules.valid_repo(repo):
+        raise ValueError("Expected owner/repo")
     if not repo and parsed["owner"]:
         repo = f"{parsed['owner']}/{parsed['repo']}"
     base_cmd = ["gh", "pr"]

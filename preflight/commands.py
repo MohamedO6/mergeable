@@ -2,6 +2,7 @@
 import argparse
 import base64
 import json
+from importlib.util import find_spec
 import platform
 import re
 import shutil
@@ -9,7 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import git
+from . import git, rules
 
 AGENTS = {"codex": "~/.agents/skills", "claude": "~/.claude/skills",
           "cursor": "~/.cursor/skills", "copilot": "~/.copilot/skills",
@@ -29,7 +30,7 @@ def install(destination):
 
 def public_files(repo):
     from .web import get
-    if not re.fullmatch(r"[\w-]+/[\w.-]+", repo):
+    if not rules.valid_repo(repo):
         raise ValueError("Expected owner/repo")
     tree = get(repo + "/git/trees/HEAD?recursive=1")
     if tree.get("truncated"):
@@ -84,14 +85,16 @@ def _tool_version(name, args=("--version",)):
     try:
         out = subprocess.run([path, *args], capture_output=True, text=True,
                              timeout=10)
-        return (out.stdout or out.stderr).strip().splitlines()[0]
-    except (OSError, subprocess.TimeoutExpired, IndexError):
-        return path
+        if out.returncode:
+            return None
+        return out.stdout.strip().splitlines()[0]
+    except (OSError, subprocess.TimeoutExpired, IndexError, UnicodeError):
+        return None
 
 
-def doctor(root="."):
+def doctor(root=".", check_auth=False):
     """Diagnose installation and environment. Read-only; no network
-    except an optional `gh auth status` check when gh is installed."""
+    except an optional `gh auth status` check when explicitly requested."""
     import mergeable
     checks = []
 
@@ -110,7 +113,7 @@ def doctor(root="."):
     if git_version:
         add("git", "pass", git_version)
     else:
-        add("git", "fail", "not found on PATH",
+        add("git", "fail", "not found or version check failed",
             "Install Git; mergeable reads diffs from it.")
     root = Path(root)
     if (root / ".git").exists():
@@ -121,18 +124,19 @@ def doctor(root="."):
     config = root / ".mergeable.toml"
     if config.is_file():
         try:
-            from . import rules
             rules.config(str(root))
             add("config", "pass", ".mergeable.toml parses and validates")
-        except ValueError as exc:
+        except (OSError, ValueError) as exc:
             add("config", "fail", str(exc), "Fix .mergeable.toml.")
     else:
         add("config", "pass", "no .mergeable.toml; standard profile applies")
     gh_version = _tool_version("gh")
-    if gh_version:
+    if gh_version and not check_auth:
+        add("gh", "pass", gh_version + " (authentication not checked)")
+    elif gh_version:
         try:
             auth = subprocess.run(["gh", "auth", "status"],
-                                  capture_output=True, text=True, timeout=15)
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
             add("gh", "pass" if auth.returncode == 0 else "warn",
                 gh_version + ("; authenticated" if auth.returncode == 0
                               else "; not authenticated"),
@@ -154,10 +158,9 @@ def doctor(root="."):
         "installed for: " + ", ".join(installed) if installed
         else "not installed for any known agent",
         "" if installed else "Run `mergeable init` or `mergeable init --list`.")
-    try:
-        import mcp  # noqa: F401
-        add("mcp extra", "pass", "mcp package importable")
-    except ImportError:
+    if find_spec("mcp") is not None:
+        add("mcp extra", "pass", "mcp package detected")
+    else:
         add("mcp extra", "warn", "not installed (optional)",
             'Install with: python -m pip install "mergeable-preflight[mcp]" '
             "once published, or from a checkout.")
@@ -170,10 +173,10 @@ def issue_report(repository, number, fetch=None):
     claims or contacts maintainers. Body text is untrusted data."""
     if fetch is None:
         from .web import get as fetch
-    if not re.fullmatch(r"[\w-]+/[\w.-]+", repository) or number < 1:
+    if not rules.valid_repo(repository) or number < 1:
         raise ValueError("Expected owner/repo and a positive issue number")
     item = fetch(f"{repository}/issues/{number}")
-    body = item.get("body") or ""
+    body = rules.clean(item.get("body"))
     labels = [label["name"] for label in item.get("labels", [])]
     signals = {
         "open": item.get("state") == "open",
@@ -224,6 +227,7 @@ def run(argv):
         parser.add_argument("--repo", default=".")
     if command == "doctor":
         parser.add_argument("--json", action="store_true")
+        parser.add_argument("--check-auth", action="store_true", help="also run gh auth status")
     if command in ("verify", "describe"):
         parser.add_argument("--base", required=command == "verify")
     if command == "verify":
@@ -240,7 +244,7 @@ def run(argv):
         else:
             print(install(args.target or AGENTS[args.agent]))
     elif command == "policy":
-        print(json.dumps(policy(args.repo, args.public), indent=2, ensure_ascii=False))
+        print(json.dumps(policy(args.repo, args.public), indent=2, ensure_ascii=True))
     elif command == "describe":
         print(describe(args.repo, args.base))
     elif command == "verify":
@@ -255,7 +259,7 @@ def run(argv):
         from .web import serve
         serve(args.port)
     elif command == "doctor":
-        report = doctor(args.repo)
+        report = doctor(args.repo, args.check_auth)
         if args.json:
             print(json.dumps(report, indent=2))
         else:
@@ -271,6 +275,6 @@ def run(argv):
         if not match:
             raise ValueError("Expected owner/repo#123")
         report = issue_report(match[1], int(match[2]))
-        print(json.dumps(report, indent=2, ensure_ascii=False))
+        print(json.dumps(report, indent=2, ensure_ascii=True))
         return int(not report["ready"])
     return 0

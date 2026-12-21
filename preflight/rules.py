@@ -11,6 +11,10 @@ PLACEHOLDER = re.compile(
 )
 
 
+def valid_repo(name):
+    return bool(re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9-]*/(?!\.{1,2}$)[a-zA-Z0-9_.-]+", name))
+
+
 def clean(text):
     text = re.sub(r"<!--.*?(?:-->|\Z)", "", text or "", flags=re.S)
     return re.sub(r"^#{1,6}[ \t]+[^\n]*\n(?=\s*(?:#{1,6} |\Z))", "", text.rstrip()+"\n",
@@ -32,6 +36,8 @@ def config(root, ref=None, profile=None):
         if key not in values or type(value) is not type(values[key]) or value < 0:
             raise ValueError(f"Invalid .mergeable.toml option: {key}")
         values[key] = value
+    if values["minimum"] > 100:
+        raise ValueError("Minimum score must be between 0 and 100")
     return values
 
 
