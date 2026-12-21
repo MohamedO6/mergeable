@@ -21,23 +21,27 @@ command runs trusted tests in Docker.
 > after a PR exists. This tool works on the contributor's side,
 > before the PR is opened. See [docs/NAMING.md](docs/NAMING.md).
 
-[Quickstart](#quickstart) · [What gets checked](#what-gets-checked) · [GitHub Action](#github-action) · [Agent setup](#agent-setup) · [1,000-PR sample](benchmarks/EXPANDED.md) · [FAQ](#faq) · [Roadmap](ROADMAP.md)
+[Try the public playground](https://mohamedo6.github.io/mergeable/) · [Quickstart](#quickstart) · [GitHub Action](#github-action) · [Agent setup](#agent-setup) · [1,000-PR sample](benchmarks/EXPANDED.md) · [FAQ](#faq)
 
 <p align="center">
-  <img src="assets/demo.gif" alt="mergeable demo: PR cards stamped closed, terminal checks, Mergeability Score" width="820">
+  <a href="https://mohamedo6.github.io/mergeable/"><img src="assets/brand/playground-preview.png" alt="Live public PR metadata preview with test-file, scope, description and disclosure signals" width="920"></a>
 </p>
+
+Try a public PR from your browser without installing anything. The site shows
+five metadata signals and downloadable reports. Use the CLI for the complete
+Mergeability Score, assertion checks and repository configuration.
 
 ## Quickstart
 
 Try the released version with Git and Python 3.11+ installed.
 
 ```sh
-pipx install 'git+https://github.com/MohamedO6/mergeable.git@v0.3.0'
+pipx install 'git+https://github.com/MohamedO6/mergeable.git@v0.3.1'
 mergeable playground
 ```
 
 For a temporary installation using uv, run
-`uvx --from git+https://github.com/MohamedO6/mergeable.git@v0.3.0 mergeable --version`.
+`uvx --from git+https://github.com/MohamedO6/mergeable.git@v0.3.1 mergeable --version`.
 
 Install from a checkout with Python 3.11+, Git and pipx, or use the
 pip alternative below.
@@ -56,7 +60,7 @@ and custom rules, accepts up to 100 files and is subject to GitHub rate limits.
 For a one-off run from a checkout with uv, use `uvx --from . mergeable --help`.
 For an isolated Python environment, `python -m pip install .` also works.
 The core CLI uses only the standard library at runtime.
-On the development checkout, you can also preview a public PR directly
+You can also preview a public PR directly
 without installing the GitHub CLI:
 
 ```sh
@@ -71,6 +75,7 @@ launcher even when it recognizes the local `mergeable.py` as executable.
 
 In your target repository, stage new files so Git can see them.
 
+Download verified Python and Node archives from the [latest GitHub release](https://github.com/MohamedO6/mergeable/releases/latest).
 Packages are not published to PyPI/npm yet (the planned name is
 `mergeable-preflight` on both; see [docs/NAMING.md](docs/NAMING.md)),
 so install from a checkout for now. `mergeable doctor` diagnoses

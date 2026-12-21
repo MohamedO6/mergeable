@@ -18,6 +18,12 @@ Nothing here is a release date commitment.
 - Local public-PR playground; opt-in Docker fail-to-pass replay.
 - 200-PR description baseline (descriptive, not predictive).
 
+## Shipped in 0.3.1
+
+- Public browser metadata playground and report download.
+- Expanded 1,000-PR sample across ten projects.
+- macOS CI, optional MCP integration tests and installable release archives.
+
 ## Next
 
 - Publish `mergeable-preflight` to PyPI and npm so installation is
@@ -28,8 +34,8 @@ Nothing here is a release date commitment.
 
 ## Later / exploratory
 
-- Hosted public playground with shareable reports (needs abuse and
-  rate-limit design first; local-first remains the default).
+- Full assertion-level scoring in the hosted playground (the current browser
+  preview uses public GitHub metadata only).
 - Shell completions; `explain` and `config` commands.
 - Repository contribution-readiness reports for maintainers.
 
