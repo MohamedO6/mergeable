@@ -414,8 +414,69 @@ def check_unrelated_files(files, kind="auto"):
                   "no generated, lockfile, binary, or CI/config files in the diff")
 
 
+INLINE_TEST_MARKERS = [
+    r"(?m)^\s*>>>\s+\S",                    # doctest example
+    r"(?m)^\s*(?:async\s+)?def\s+test_\w+\s*\(",  # test fn in a source file
+    r"#\[test\]",                            # Rust inline test
+]
+
+
+def _added_text(text):
+    """Text of the added lines, for plain content or a PythonDiff."""
+    if isinstance(text, git.PythonDiff):
+        lines = text.source.splitlines()
+        return "\n".join(
+            lines[n - 1] for n in sorted(text.changed) if 1 <= n <= len(lines)
+        )
+    return text or ""
+
+
+def analyze_inline_tests(path, text):
+    """Real inline tests in a non-test file (doctests, test functions
+    living beside the code — some repos' convention). Returns the
+    count of real assertions/examples; 0 means no inline test credit.
+    A bare assert in production code earns nothing."""
+    added = _added_text(text)
+    if not any(re.search(p, added) for p in INLINE_TEST_MARKERS):
+        return 0
+    real = 0
+    lines = added.splitlines()
+    for i, line in enumerate(lines):
+        match = re.match(r"\s*>>>\s+(.+)$", line)
+        if match:
+            expr = match.group(1).strip()
+            # Needs a non-trivial expression and an expected-output line.
+            if expr in ("True", "1", "pass") or expr.startswith(("import ", "from ")):
+                continue
+            following = lines[i + 1].strip() if i + 1 < len(lines) else ""
+            if following and not following.startswith((">>>", "...")):
+                real += 1
+    if re.search(r"(?m)^\s*(?:async\s+)?def\s+test_\w+\s*\(|#\[test\]", added):
+        counts = _analyze_python_assertions(added) if path.endswith(".py") else None
+        if counts is None:
+            counts = _analyze_generic_assertions(added, path)
+        real += counts[0]
+    return real
+
+
 def check_tests(files, tests_changed, test_contents=None):
     maximum = 20
+    inline = {}
+    if test_contents:
+        inline = {
+            path: analyze_inline_tests(path, text)
+            for path, text in test_contents.items()
+            if not is_test_file(path)
+        }
+        inline = {p: n for p, n in inline.items() if n > 0}
+    if inline and not tests_changed:
+        total = sum(inline.values())
+        return _check(
+            "tests_changed", "pass", maximum, maximum,
+            f"inline tests added or updated with real assertions "
+            f"({total} found in {len(inline)} file(s): "
+            + ", ".join(sorted(inline)[:3]) + ")",
+        )
     if tests_changed is None and files:
         _, _, tests = classify_files(files)
         tests_changed = bool(tests)
@@ -515,10 +576,22 @@ def check_description(description):
         )
 
     evidence_max = 10
-    has_repro = _has_section(
+    # Explicit Before/After sections are reproduction evidence too: a
+    # heading or bold/line-start label, not the bare word in prose.
+    def _label(word):
+        return bool(re.search(
+            r"^#{1,6}\s*" + word + r"\b"
+            r"|^\*\*" + word + r"\b[^*\n]*\*\*"
+            r"|^" + word + r"\b[^:\n]{0,30}:",
+            text, re.I | re.M,
+        ))
+
+    has_before = _label("before")
+    has_after = _label("after")
+    has_repro = has_before or _has_section(
         text, ["reproduc", "before this", "on main", "on the base", "fails without"]
     )
-    has_proof = _has_section(
+    has_proof = has_after or _has_section(
         text,
         ["fail-to-pass", "fail to pass", "fails on", "passes with", "passes after",
          "after this", "test output", "evidence"],
@@ -542,12 +615,34 @@ def check_description(description):
         )
 
     disclosure_max = 10
-    if _has_section(
-        text,
-        ["ai-assisted", "ai assisted", "ai-generated", "ai generated",
-         "generated with ai", "assisted by ai", "no ai was used",
-         "written without ai", "used ai", "used copilot", "used chatgpt", "used codex"],
-    ):
+    # Equivalent phrasings count ("prepared with AI assistance" is the
+    # same disclosure as "AI-assisted"); a bare mention of AI as the
+    # subject of the change ("fixes the AI model") does not.
+    disclosure_patterns = [
+        r"\bai[- ]assisted\b",
+        r"\bai[- ]generated\b",
+        r"\bwith ai assistance\b",
+        r"\bai assistance\b",
+        r"\bassistance (?:from|of) (?:an? )?ai\b",
+        r"\bwith (?:the )?(?:help|assistance) of (?:an? )?ai\b",
+        r"\bprepared with (?:an? )?ai\b",
+        r"\bwritten with (?:an? )?ai\b",
+        r"\bgenerated (?:with|by) (?:an? )?ai\b",
+        r"\bassisted by (?:an? )?ai\b",
+        r"\bused (?:an? )?ai\b",
+        r"\busing (?:an? )?ai\b",
+        r"\bwith (?:an? )?ai (?:tool|tools|assistant)\b",
+        r"\bai (?:tool|tools|assistant) (?:was|were) used\b",
+        r"\bno ai was used\b",
+        r"\bno ai (?:assistance|tools?) (?:was|were) used\b",
+        r"\bdid not use (?:any )?ai\b",
+        r"\bwithout (?:any )?ai (?:assistance|help|tools?)\b",
+        r"\bwritten without ai\b",
+        r"\b(?:used|using|with) (?:claude|chatgpt|gpt-?\d|copilot|codex|gemini|cursor)\b",
+        r"\bassisted-by\s*:",
+        r"\bco-authored-by\s*:\s*(?:claude|copilot|chatgpt|codex)\b",
+    ]
+    if any(re.search(p, text, re.I) for p in disclosure_patterns):
         disclosure = _check("ai_disclosure", "pass", disclosure_max, disclosure_max,
                             "description discloses AI use (or states none was used)")
     else:
@@ -634,7 +729,14 @@ def check_template_compliance(description, template_text):
                 re.search(r"\[[xX]\]", line) and needle in _normalize(line)
                 for line in (description or "").splitlines()
             )
-            if checked:
+            # An honest declared N/A on the item's own line is an
+            # answer, not a skipped template box.
+            declared_na = any(
+                needle in _normalize(line)
+                and re.search(r"\bn/?a\b|not applicable", line, re.I)
+                for line in (description or "").splitlines()
+            )
+            if checked or declared_na:
                 continue
             missing.append(req["text"] + (" (unchecked)" if present else ""))
         else:
@@ -734,7 +836,9 @@ def parse_pr_ref(ref):
 
 
 def extract_test_contents_from_diff(diff_text):
-    """Collect added lines per test file from a unified diff."""
+    """Collect added lines per test file from a unified diff, plus
+    non-test files whose added lines carry inline tests (doctests or
+    test functions beside the code)."""
     contents = {}
     current = None
     in_hunk = False
@@ -747,13 +851,18 @@ def extract_test_contents_from_diff(diff_text):
             path = line[4:].strip()
             if path.startswith("b/"):
                 path = path[2:]
-            current = path if is_test_file(path) else None
+            current = path if path != "/dev/null" else None
             if current:
                 contents.setdefault(current, [])
             continue
         if current and line.startswith("+"):
             contents[current].append(line[1:])
-    return {path: "\n".join(lines) for path, lines in contents.items()}
+    result = {}
+    for path, lines in contents.items():
+        text = "\n".join(lines)
+        if is_test_file(path) or analyze_inline_tests(path, text) > 0:
+            result[path] = text
+    return result
 
 
 def extract_deleted_test_files(diff_text):
@@ -966,8 +1075,13 @@ def inspect_change(args, body=''):
     elif args.repo:
         cmd = git.diff(root, args.base, args.head)
         files, added, deleted = git.stats(root, cmd)
-        contents = git.additions(root, cmd, [f for f in files if is_test_file(f)],
-                                 revision=cmd[-1] if args.base else None)
+        # Test files for assertion checks, plus other changed files so
+        # inline tests (doctests / test functions beside the code, some
+        # repos' convention) are seen too.
+        contents = git.additions(
+            root, cmd,
+            [f for f in files if not _matches(GENERATED_PATTERNS, f)],
+            revision=cmd[-1] if args.base else None)
         deleted_tests = [f for f in git.deleted(root, cmd) if is_test_file(f)]
         if args.base:
             ref = git.commit(root, args.base)
@@ -992,7 +1106,11 @@ def inspect_change(args, body=''):
     settings = rules.config(root if args.repo else None, ref, args.profile)
     if args.min_score is not None:
         settings["minimum"] = args.min_score
-    result = score_change(files, added, deleted, bool(contents) if observed else args.tests_changed,
+    observed_tests = any(
+        is_test_file(p) or analyze_inline_tests(p, t) > 0
+        for p, t in contents.items()
+    )
+    result = score_change(files, added, deleted, observed_tests if observed else args.tests_changed,
                           description, contents, template, kind=args.kind,
                           deleted_test_files=deleted_tests)
     docs = bool(files) and all(map(is_docs_file, files))
