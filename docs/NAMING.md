@@ -4,7 +4,7 @@
 
 The original name, Mergeable, conflicts with an established [GitHub automation app](https://github.com/apps/mergeable) and a [PR inbox product](https://www.usemergeable.dev/). Pullflight combines pull requests and preflight, matching the contributor-side workflow and the tagline "Don't open PRs. Land them."
 
-On 2026-12-22, a practical name search found:
+On 2026-12-22, before publication, a practical name search found:
 
 - No PyPI or npm distribution named `pullflight` (both returned HTTP 404).
 - No public repository at `MohamedO6/pullflight` before the rename.
@@ -21,7 +21,8 @@ Availability can change. Recheck immediately before publishing. This is a practi
 | Brand | Pullflight |
 | Repository | [MohamedO6/pullflight](https://github.com/MohamedO6/pullflight) |
 | Website | [Pullflight playground](https://mohamedo6.github.io/pullflight/) |
-| PyPI and npm | `pullflight` (registry publishing pending) |
+| npm | [`pullflight`](https://www.npmjs.com/package/pullflight) |
+| PyPI | `pullflight` (not published yet) |
 | CLI and Skill | `pullflight` |
 | MCP server | `pullflight`, tools prefixed with `pullflight_` |
 | Repository config | `.pullflight.toml` |

@@ -41,5 +41,5 @@ Try it: https://mohamedo6.github.io/pullflight/
 - Fix reproducible bugs first and document the limitations.
 - Use GitHub traffic, downloads and repeat use to evaluate how the launch went.
 
-Registry publication and Marketplace listing remain separate follow-up work.
+The npm package is published. PyPI and a Marketplace listing remain separate follow-up work.
 Follow each community's posting rules and use actual release facts.

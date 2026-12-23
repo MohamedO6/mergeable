@@ -27,7 +27,13 @@ during a check.
 
 ## Quickstart
 
-You need Git, Python 3.11+ and [pipx](https://pipx.pypa.io).
+You need Git and Python 3.11+. Install with [npm](https://www.npmjs.com/package/pullflight):
+
+```sh
+npm install -g pullflight
+```
+
+Or with [pipx](https://pipx.pypa.io), without Node:
 
 ```sh
 pipx install 'git+https://github.com/MohamedO6/pullflight.git@v0.4.1'
@@ -276,14 +282,16 @@ pipx install .
 - **pip:** `python -m pip install .` works in a virtual environment.
 - **uv, without installing:** `uvx --from git+https://github.com/MohamedO6/pullflight.git@v0.4.1 pullflight --version`,
   or `uvx --from . pullflight --help` from a checkout.
+- **npx, without installing:** `npx pullflight --version`. The npm package runs the Python
+  CLI, so it still needs Python 3.11+.
 - **npx, from a checkout with Node and Python:** `npx --package=. pullflight --help`.
   On Windows use `npx.cmd --package=. pullflight.cmd --help` so the shell selects the npm
   launcher even when it recognizes the local `pullflight.py` as executable.
 - **Archives:** download verified Python and Node builds from the
   [latest release](https://github.com/MohamedO6/pullflight/releases/latest).
 
-Packages are not on PyPI or npm yet. See [docs/NAMING.md](docs/NAMING.md), which also
-covers the former name, Mergeable.
+The package is not on PyPI yet. See [docs/NAMING.md](docs/NAMING.md) for the former
+name, Mergeable.
 
 </details>
 
