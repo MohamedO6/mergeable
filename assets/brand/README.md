@@ -11,11 +11,12 @@ the same glyph set in a rounded tile.
 | `logo-light.svg` | Primary mark on light backgrounds |
 | `logo-mono.svg` | Single-colour (`currentColor`) |
 | `seal.svg` | App-icon / favicon glyph master |
-| `banner.png` | README banner, 1600×500 |
+| `banner-light.png`, `banner-dark.png` | README banner for each GitHub theme, 2560×960 |
 | `social-preview.png` | GitHub social preview, 1200×630 (upload in repo Settings → Social preview) |
 | `social-square.png` | Square social posts, 1080×1080 |
 | `terminal-card.png` | Terminal demo card, 1600×1000 |
 | `playground-preview.png` | Actual website screenshot |
+| `playground-report.png` | The report from that screenshot, used in the README |
 | `icon-512.png`, `icon-192.png` | App icons |
 | `favicon.ico` | 16/32/48 px favicon |
 

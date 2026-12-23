@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- `pullflight policy owner/repo` also reads the contributing guide and PR template
+  in the owner's `.github` repository.
+- Policy lookup finds `.rst`, `.txt` and lowercase policy files and folders of PR
+  templates. Flask's ban on AI-generated PRs was previously reported as `Unknown`.
+- Bundle the PR description template with the Skill, so every install method
+  includes the file the workflow points to.
+- Fix "mergeable" being rewritten as "pullflight" in conflict guidance.
+
 ## 0.4.0
 
 - New project name: Pullflight. The repository, CLI, package name, Skill,

@@ -73,8 +73,8 @@ what you did not run. → `references/evidence.md`
 
 ### 6. Maintainer-ready communication
 Write the description for a busy reviewer: summary, reproduction,
-evidence, AI disclosure (see `templates/pr-description.md` in the
-repository root). Answer review comments by verifying each one against
+evidence, AI disclosure (start from `templates/pr-description.md` next to
+this file, unless the target repository has its own template). Answer review comments by verifying each one against
 the code first, fix only what the evidence supports, and sweep sibling
 paths for the same pattern in the same push so the reviewer does not
 have to find it one path at a time. → `references/maintainer-communication.md`
@@ -95,7 +95,7 @@ output and all required disclosures with the contributor.
 - Recheck the live PR before reporting a fix as outstanding — trackers
   and notifications lag work already pushed and answered.
 - Recheck mergeability before pushing a conflict fix; GitHub recomputes
-  it asynchronously and a "conflicting" PR can become pullflight on its
+  it asynchronously and a "conflicting" PR can become mergeable on its
   own. Resolve narrow conflicts with a single commit touching only the
   conflicted files instead of rebasing.
 - Batch routine updates. Report merges, approvals, closures, and

@@ -28,5 +28,5 @@ packages = ["preflight", "preflight.skill"]
 "preflight.skill" = "skills/pullflight"
 
 [tool.setuptools.package-data]
-"preflight.skill" = ["SKILL.md", "references/*.md"]
+"preflight.skill" = ["SKILL.md", "references/*.md", "templates/*.md"]
 preflight = ["*.html"]
