@@ -34,7 +34,7 @@ import textwrap
 
 from preflight import git, rules
 
-__version__ = "0.4.0"
+__version__ = "0.4.1"
 
 # Files that almost never belong in a focused fix PR.
 GENERATED_PATTERNS = [

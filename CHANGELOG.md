@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.1
 
 - `pullflight policy owner/repo` also reads the contributing guide and PR template
   in the owner's `.github` repository.
@@ -8,6 +8,9 @@
   templates. Flask's ban on AI-generated PRs was previously reported as `Unknown`.
 - Bundle the PR description template with the Skill, so every install method
   includes the file the workflow points to.
+- Accept more honest wording: AI disclosures such as "prepared with AI assistance",
+  Before/After sections as evidence, and template items marked N/A.
+- Give test credit for doctests and test functions that live beside the code.
 - Fix "mergeable" being rewritten as "pullflight" in conflict guidance.
 
 ## 0.4.0

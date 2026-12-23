@@ -4,7 +4,7 @@
 
 - [Pullflight](https://github.com/MohamedO6/pullflight)
 - [Browser playground](https://mohamedo6.github.io/pullflight/)
-- [v0.4.0](https://github.com/MohamedO6/pullflight/releases/tag/v0.4.0)
+- [v0.4.1](https://github.com/MohamedO6/pullflight/releases/tag/v0.4.1)
 - [1,000-PR description signal sample](../benchmarks/EXPANDED.md)
 
 ## Show HN draft
