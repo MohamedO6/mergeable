@@ -28,10 +28,10 @@ Availability can change. Recheck immediately before publishing. This is a practi
 
 ## Upgrade from Mergeable 0.3.x
 
-Install version 0.4.0 from the new GitHub release:
+Install version 0.4.1 from the new GitHub release:
 
 ```sh
-pipx install git+https://github.com/MohamedO6/pullflight.git@v0.4.0
+pipx install git+https://github.com/MohamedO6/pullflight.git@v0.4.1
 pullflight --version
 pullflight init
 ```

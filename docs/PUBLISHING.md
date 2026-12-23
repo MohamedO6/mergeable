@@ -26,7 +26,7 @@ on main with the reviewed release tag and registry `pypi` in the
 Recheck the package name in the [npm registry](https://www.npmjs.com/).
 For a first release, an authenticated maintainer may need to publish the
 reviewed npm archive directly. Download it from the GitHub release and
-run `npm publish pullflight-0.4.0.tgz --access public`.
+run `npm publish pullflight-0.4.1.tgz --access public`.
 
 For releases after npm trusted publishing is configured, see the
 [official npm instructions](https://docs.npmjs.com/trusted-publishers/).

@@ -30,7 +30,7 @@ during a check.
 You need Git, Python 3.11+ and [pipx](https://pipx.pypa.io).
 
 ```sh
-pipx install 'git+https://github.com/MohamedO6/pullflight.git@v0.4.0'
+pipx install 'git+https://github.com/MohamedO6/pullflight.git@v0.4.1'
 ```
 
 In the project you are contributing to, stage new files, then:
@@ -274,7 +274,7 @@ pipx install .
 ```
 
 - **pip:** `python -m pip install .` works in a virtual environment.
-- **uv, without installing:** `uvx --from git+https://github.com/MohamedO6/pullflight.git@v0.4.0 pullflight --version`,
+- **uv, without installing:** `uvx --from git+https://github.com/MohamedO6/pullflight.git@v0.4.1 pullflight --version`,
   or `uvx --from . pullflight --help` from a checkout.
 - **npx, from a checkout with Node and Python:** `npx --package=. pullflight --help`.
   On Windows use `npx.cmd --package=. pullflight.cmd --help` so the shell selects the npm
