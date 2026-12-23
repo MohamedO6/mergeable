@@ -96,7 +96,7 @@ class Snapshot(unittest.TestCase):
 
     def test_template(self):
         self.test.write_text("def test_new():\n    assert calc() == 2\n")
-        result = self.check("--description", str(ROOT / "templates/pr-description.md"))
+        result = self.check("--description", str(ROOT / "skills/pullflight/templates/pr-description.md"))
         self.assertEqual(result["decision"], "BLOCKED")
         self.assertLess(result["score"], 100)
 

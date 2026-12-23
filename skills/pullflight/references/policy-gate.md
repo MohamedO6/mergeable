@@ -8,6 +8,9 @@ repository, and they change.
 
 - `CONTRIBUTING.md` (root, `.github/`, and `docs/`)
 - Any AI policy, `AGENTS.md`, code of conduct, or new-contributor rules
+- Organization-wide defaults in the `OWNER/.github` repository, which GitHub
+  applies when the project has no file of its own. `pullflight policy
+  owner/repo` reads them; the same command on a local checkout does not
 - The PR template — its checkboxes are policy too
 - Recent closed PRs: how is the policy enforced in practice, not just
   written? Aggressive closures, bans, and "issue first" redirects are

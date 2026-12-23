@@ -8,7 +8,8 @@ import re
 import shutil
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+from urllib.error import HTTPError
 
 from . import git, rules
 
@@ -28,7 +29,14 @@ def install(destination):
     return str(target)
 
 
+POLICY_DIRS = ("", ".github", "docs")
+POLICY_NAMES = ("contributing", "ai_policy", "agents", "pull_request_template")
+# GitHub shows the owner's `.github` version of these when a project has none.
+INHERITED = ("contributing", "pull_request_template")
+
+
 def public_files(repo):
+    """Return (paths, load) for the default branch of a public repository."""
     from .web import get
     if not rules.valid_repo(repo):
         raise ValueError("Expected owner/repo")
@@ -41,7 +49,39 @@ def public_files(repo):
         if path in blobs:
             data = get(repo + "/git/blobs/" + blobs[path])
             return base64.b64decode(data["content"]).decode("utf8", "replace")
-    return load
+    return blobs.keys(), load
+
+
+def policy_paths(paths, names=POLICY_NAMES):
+    """Select policy files whatever their letter case or text format."""
+    found = []
+    for path in map(PurePosixPath, paths):
+        name, folder = path.stem.lower(), path.parent
+        if folder.name.lower() == "pull_request_template":  # a folder of templates
+            name, folder = folder.name.lower(), folder.parent
+        folder = "" if str(folder) == "." else str(folder).lower()
+        if (name in names and folder in POLICY_DIRS
+                and path.suffix.lower() in ("", ".md", ".rst", ".txt")):
+            found.append((POLICY_DIRS.index(folder), names.index(name), str(path)))
+    return [path for _, _, path in sorted(found)]
+
+
+def local_paths(root):
+    root = Path(root)
+    folders = [root / d for d in (*POLICY_DIRS, ".github/PULL_REQUEST_TEMPLATE")]
+    return [f.relative_to(root).as_posix() for d in folders if d.is_dir()
+            for f in d.iterdir() if f.is_file()]
+
+
+def owner_defaults(repo):
+    """Return (paths, load) for the owner's `.github` repository, if public."""
+    try:
+        paths, load = public_files(repo.split("/")[0] + "/.github")
+    except HTTPError as exc:
+        if exc.code == 404:
+            return [], None
+        raise  # a rate limit must not read as "no policy"
+    return policy_paths(paths, INHERITED), load
 
 
 def policy(root, public=None):
@@ -54,14 +94,22 @@ def policy(root, public=None):
         "new contributors": r"first.time|new contributor",
     }
     result = {key: [] for key in patterns}
-    load = public_files(public) if public else lambda path: git.read(root, path)
-    for directory in ("", ".github/", "docs/"):
-        for file in ("CONTRIBUTING.md", "AI_POLICY.md", "AGENTS.md", "PULL_REQUEST_TEMPLATE.md"):
-            path = directory + file
+    if public:
+        paths, load = public_files(public)
+        sources = [("", policy_paths(paths), load)]
+        owner = public.split("/")[0] + "/.github"
+        if public.lower() != owner.lower():
+            # Listed even when the project has its own file: that file is often
+            # a stub, and the prefix shows where each line came from.
+            sources.append((owner + ":", *owner_defaults(public)))
+    else:
+        sources = [("", policy_paths(local_paths(root)), lambda path: git.read(root, path))]
+    for source, paths, load in sources:
+        for path in paths:
             for n, line in enumerate((load(path) or "").splitlines(), 1):
                 for key, pattern in patterns.items():
                     if re.search(pattern, line, re.I):
-                        result[key].append(f"{path}:{n} {line.strip()}")
+                        result[key].append(f"{source}{path}:{n} {line.strip()}")
     return {k: v or ["Unknown"] for k, v in result.items()}
 
 

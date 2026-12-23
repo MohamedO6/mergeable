@@ -29,7 +29,7 @@ You are a guest in someone else's project. Write like it.
 Recheck mergeability and head commit immediately before pushing a
 conflict fix — GitHub recomputes mergeability asynchronously, and a PR
 reported conflicting (especially on a changelog-only conflict) can
-become pullflight on its own. Resolve narrow conflicts with one commit
+become mergeable on its own. Resolve narrow conflicts with one commit
 touching only the conflicted files, built from current main plus the
 branch addition it must keep, verified locally before pushing. Do not
 rebase by default.
