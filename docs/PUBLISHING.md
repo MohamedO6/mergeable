@@ -1,8 +1,9 @@
 # Publishing the package
 
 The [GitHub release](https://github.com/MohamedO6/pullflight/releases/latest)
-already provides the wheel, source distribution and npm archive. Install
-directly from the Git tag while registry publication is pending.
+provides the wheel, source distribution and npm archive. The npm package is
+[published](https://www.npmjs.com/package/pullflight). PyPI is not set up yet, so
+Python users install from the Git tag.
 
 ## PyPI
 
@@ -23,13 +24,14 @@ on main with the reviewed release tag and registry `pypi` in the
 
 ## npm
 
-Recheck the package name in the [npm registry](https://www.npmjs.com/).
-For a first release, an authenticated maintainer may need to publish the
-reviewed npm archive directly. Download it from the GitHub release and
-run `npm publish pullflight-0.4.1.tgz --access public`.
+Version 0.4.1 was published by hand. To publish another version the same way,
+download the npm archive from its GitHub release and run
+`npm publish pullflight-X.Y.Z.tgz --access public`. The account needs two-factor
+authentication, and a new version can take a few minutes to appear. A published
+version number cannot be reused.
 
-For releases after npm trusted publishing is configured, see the
-[official npm instructions](https://docs.npmjs.com/trusted-publishers/).
+To publish from GitHub Actions instead, set up
+[npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) first.
 Configure the repository above, workflow `publish.yml`, environment `npm`,
 then manually dispatch with the tag and registry `npm`.
 
