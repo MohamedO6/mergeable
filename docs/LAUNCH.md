@@ -4,7 +4,7 @@
 
 - [Pullflight](https://github.com/MohamedO6/pullflight)
 - [Browser playground](https://mohamedo6.github.io/pullflight/)
-- [v0.4.1](https://github.com/MohamedO6/pullflight/releases/tag/v0.4.1)
+- [v0.4.2](https://github.com/MohamedO6/pullflight/releases/tag/v0.4.2)
 - [1,000-PR description signal sample](../benchmarks/EXPANDED.md)
 
 ## Show HN notes
@@ -53,5 +53,5 @@ https://github.com/MohamedO6/pullflight
 - Fix reproducible bugs first and document the limitations.
 - Use GitHub traffic, downloads and repeat use to evaluate how the launch went.
 
-The npm package is published. PyPI and a Marketplace listing remain separate follow-up work.
+A GitHub Marketplace listing remains separate follow-up work.
 Follow each community's posting rules and use actual release facts.

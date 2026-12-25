@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/banner-dark.png">
-    <img src="assets/brand/banner-light.png" alt="pullflight. Don't open PRs. Land them. A report scores a change 80 out of 100 and still blocks it, because no test changed." width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/MohamedO6/pullflight/main/assets/brand/banner-dark.png">
+    <img src="https://raw.githubusercontent.com/MohamedO6/pullflight/main/assets/brand/banner-light.png" alt="pullflight. Don't open PRs. Land them. A report scores a change 80 out of 100 and still blocks it, because no test changed." width="100%">
   </picture>
 </p>
 
@@ -9,7 +9,7 @@
   <a href="https://github.com/MohamedO6/pullflight/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/MohamedO6/pullflight/ci.yml?branch=main&label=tests&color=126847&labelColor=19182B" alt="Test status"></a>
   <a href="https://github.com/MohamedO6/pullflight/releases"><img src="https://img.shields.io/github/v/release/MohamedO6/pullflight?color=5A37D1&labelColor=19182B" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/python-3.11%2B-5A37D1?labelColor=19182B" alt="Python 3.11 or newer">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-5A37D1?labelColor=19182B" alt="MIT license"></a>
+  <a href="https://github.com/MohamedO6/pullflight/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-5A37D1?labelColor=19182B" alt="MIT license"></a>
 </p>
 
 **Find out what a maintainer would send back, before you open the pull request.**
@@ -19,10 +19,10 @@ during a check.
 
 <p align="center">
   <a href="https://mohamedo6.github.io/pullflight/"><strong>Try it in your browser</strong></a> ·
-  <a href="#quickstart">Quickstart</a> ·
-  <a href="#agent-setup">Agent setup</a> ·
-  <a href="#github-action">GitHub Action</a> ·
-  <a href="#faq">FAQ</a>
+  <a href="https://github.com/MohamedO6/pullflight#quickstart">Quickstart</a> ·
+  <a href="https://github.com/MohamedO6/pullflight#agent-setup">Agent setup</a> ·
+  <a href="https://github.com/MohamedO6/pullflight#github-action">GitHub Action</a> ·
+  <a href="https://github.com/MohamedO6/pullflight#faq">FAQ</a>
 </p>
 
 ## A good score is not enough
@@ -54,10 +54,10 @@ You need Git and Python 3.11+. Install with [npm](https://www.npmjs.com/package/
 npm install -g pullflight
 ```
 
-Or with [pipx](https://pipx.pypa.io), without Node:
+Or from [PyPI](https://pypi.org/project/pullflight/) with [pipx](https://pipx.pypa.io), without Node:
 
 ```sh
-pipx install 'git+https://github.com/MohamedO6/pullflight.git@v0.4.1'
+pipx install pullflight
 ```
 
 In the project you are contributing to, stage new files, then:
@@ -69,7 +69,7 @@ pullflight check --description pr.md    # score the change
 ```
 
 For a committed branch, add `--base origin/main` to `describe` and `check`.
-[More ways to install](docs/USAGE.md#other-ways-to-install), including uv and offline archives.
+[More ways to install](https://github.com/MohamedO6/pullflight/blob/main/docs/USAGE.md#other-ways-to-install), including uv and offline archives.
 
 ## Try it on a public PR
 
@@ -78,7 +78,7 @@ in your browser, with nothing to install. It shows five signals. The command lin
 the score, assertion checks and project rules.
 
 <p align="center">
-  <a href="https://mohamedo6.github.io/pullflight/"><img src="assets/brand/playground-report.png" alt="Playground report for tsfresh PR #1148: 4 of 5 signals present, with AI disclosure wording marked for review" width="640"></a>
+  <a href="https://mohamedo6.github.io/pullflight/"><img src="https://raw.githubusercontent.com/MohamedO6/pullflight/main/assets/brand/playground-report.png" alt="Playground report for tsfresh PR #1148: 4 of 5 signals present, with AI disclosure wording marked for review" width="640"></a>
 </p>
 
 ## What gets checked
@@ -93,8 +93,8 @@ the score, assertion checks and project rules.
 | Repository PR template, when found | 10 extra |
 
 The score passes at 70% by default. A blocker, such as a missing test, fails the change
-whatever its score. Set your own rules in [`.pullflight.toml`](docs/USAGE.md#repository-rules),
-and see the [reference](docs/USAGE.md#checks-and-exit-codes) for exit codes and JSON output.
+whatever its score. Set your own rules in [`.pullflight.toml`](https://github.com/MohamedO6/pullflight/blob/main/docs/USAGE.md#repository-rules),
+and see the [reference](https://github.com/MohamedO6/pullflight/blob/main/docs/USAGE.md#checks-and-exit-codes) for exit codes and JSON output.
 
 ## Agent setup
 
@@ -107,8 +107,8 @@ Install the CLI too, so the agent can run the checks. Then ask:
 > Use pullflight to investigate issue #123. Check policy first. Reproduce the
 > bug before making changes. Stop at any hard gate and show me the evidence.
 
-The [skill](skills/pullflight/) installs for Claude Code, Codex, Cursor, Copilot, Gemini CLI
-and Windsurf. There is also a read-only [MCP server](docs/USAGE.md#mcp-server).
+The [skill](https://github.com/MohamedO6/pullflight/tree/main/skills/pullflight/) installs for Claude Code, Codex, Cursor, Copilot, Gemini CLI
+and Windsurf. There is also a read-only [MCP server](https://github.com/MohamedO6/pullflight/blob/main/docs/USAGE.md#mcp-server).
 
 ## GitHub Action
 
@@ -130,14 +130,14 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
-      - uses: MohamedO6/pullflight@v0.4.1
+      - uses: MohamedO6/pullflight@v0.4.2
         with:
           mode: advisory
 ```
 
 The report appears in the job summary. `advisory` never fails the job because of a
-blocker; `enforce` does. See the [Action options](docs/USAGE.md#github-action). To pin the exact code, replace `v0.4.1` with its commit,
-`554c27927b6a61ccee964659c2d2dfa46e0b38a3`.
+blocker; `enforce` does. See the [Action options](https://github.com/MohamedO6/pullflight/blob/main/docs/USAGE.md#github-action). To pin the exact
+code, replace the tag with the full commit SHA of the release.
 
 ## Limitations
 
@@ -148,7 +148,7 @@ blocker; `enforce` does. See the [Action options](docs/USAGE.md#github-action). 
 - Description checks look for wording, which a determined author can fake.
 - If no contribution rule is found, the answer is unknown, never permission.
 
-[Four real PRs](examples/real-prs.md) show this in practice, including one that scored
+[Four real PRs](https://github.com/MohamedO6/pullflight/blob/main/examples/real-prs.md) show this in practice, including one that scored
 90/100 and was closed on policy grounds.
 
 ## FAQ
@@ -158,17 +158,17 @@ Scoring local changes uses no network. Looking up public policies, PRs and issue
 contacts GitHub.
 
 **Does it run my PR's code?** Never during a check. The optional
-[`verify` replay](docs/USAGE.md#replay-a-regression) runs tests in Docker with networking
+[`verify` replay](https://github.com/MohamedO6/pullflight/blob/main/docs/USAGE.md#replay-a-regression) runs tests in Docker with networking
 disabled, only when you ask, and only for code you trust.
 
 **How do maintainers adopt it?** Start with the GitHub Action in advisory mode, then tune
 `.pullflight.toml`. It does not comment on PRs.
 
 **What was Mergeable?** The former name of this project. See the
-[migration notes](docs/NAMING.md).
+[migration notes](https://github.com/MohamedO6/pullflight/blob/main/docs/NAMING.md).
 
 ## Contributing
 
-[CONTRIBUTING.md](CONTRIBUTING.md) · [Code of Conduct](CODE_OF_CONDUCT.md) ·
-[Support](SUPPORT.md) · [Security](SECURITY.md) · [Roadmap](ROADMAP.md) ·
-[Brand assets](assets/brand/) · [MIT license](LICENSE)
+[CONTRIBUTING.md](https://github.com/MohamedO6/pullflight/blob/main/CONTRIBUTING.md) · [Code of Conduct](https://github.com/MohamedO6/pullflight/blob/main/CODE_OF_CONDUCT.md) ·
+[Support](https://github.com/MohamedO6/pullflight/blob/main/SUPPORT.md) · [Security](https://github.com/MohamedO6/pullflight/blob/main/SECURITY.md) · [Roadmap](https://github.com/MohamedO6/pullflight/blob/main/ROADMAP.md) ·
+[Brand assets](https://github.com/MohamedO6/pullflight/tree/main/assets/brand/) · [MIT license](https://github.com/MohamedO6/pullflight/blob/main/LICENSE)

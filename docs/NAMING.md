@@ -22,17 +22,17 @@ Availability can change. Recheck immediately before publishing. This is a practi
 | Repository | [MohamedO6/pullflight](https://github.com/MohamedO6/pullflight) |
 | Website | [Pullflight playground](https://mohamedo6.github.io/pullflight/) |
 | npm | [`pullflight`](https://www.npmjs.com/package/pullflight) |
-| PyPI | `pullflight` (not published yet) |
+| PyPI | [`pullflight`](https://pypi.org/project/pullflight/) |
 | CLI and Skill | `pullflight` |
 | MCP server | `pullflight`, tools prefixed with `pullflight_` |
 | Repository config | `.pullflight.toml` |
 
 ## Upgrade from Mergeable 0.3.x
 
-Install version 0.4.1 from the new GitHub release:
+Install the current version:
 
 ```sh
-pipx install git+https://github.com/MohamedO6/pullflight.git@v0.4.1
+pipx install pullflight
 pullflight --version
 pullflight init
 ```

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.2
+
+- Publish to PyPI, so `pipx install pullflight` and `uvx pullflight` work by name.
+- Shorten the README and move the details to `docs/USAGE.md`.
+- Make the GitHub Action example ready to copy.
+- State the pandas rule accurately: agents may not open PRs for a user, but
+  AI-assisted PRs are not banned.
+- No change to the checks or their scores.
+
 ## 0.4.1
 
 - `pullflight policy owner/repo` also reads the contributing guide and PR template

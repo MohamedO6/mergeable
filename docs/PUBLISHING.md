@@ -1,15 +1,14 @@
 # Publishing the package
 
 The [GitHub release](https://github.com/MohamedO6/pullflight/releases/latest)
-provides the wheel, source distribution and npm archive. The npm package is
-[published](https://www.npmjs.com/package/pullflight). PyPI is not set up yet, so
-Python users install from the Git tag.
+provides the wheel, source distribution and npm archive. The package is
+on [npm](https://www.npmjs.com/package/pullflight) and
+[PyPI](https://pypi.org/project/pullflight/).
 
 ## PyPI
 
 Use [PyPI trusted publishing](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/).
-For a new project, create a pending publisher from the authenticated PyPI account.
-Recheck the availability of `pullflight`.
+The publisher on PyPI uses these settings:
 
 | Setting | Value |
 | --- | --- |

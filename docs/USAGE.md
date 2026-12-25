@@ -75,7 +75,7 @@ pipx install .
 ```
 
 - **pip:** `python -m pip install .` works in a virtual environment.
-- **uv, without installing:** `uvx --from git+https://github.com/MohamedO6/pullflight.git@v0.4.1 pullflight --version`,
+- **uv, without installing:** `uvx pullflight --version`,
   or `uvx --from . pullflight --help` from a checkout.
 - **npx, without installing:** `npx pullflight --version`. The npm package runs the Python
   CLI, so it still needs Python 3.11+.
@@ -85,8 +85,7 @@ pipx install .
 - **Archives:** download verified Python and Node builds from the
   [latest release](https://github.com/MohamedO6/pullflight/releases/latest).
 
-The package is not on PyPI yet. See [docs/NAMING.md](NAMING.md) for the former
-name, Mergeable.
+See [NAMING.md](NAMING.md) for the former name, Mergeable.
 
 ## Playground, public PRs, issues and diagnostics
 
