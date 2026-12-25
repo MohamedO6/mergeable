@@ -26,8 +26,6 @@ Nothing here is a release date commitment.
 
 ## Next
 
-- Publish `pullflight` to PyPI so `uvx` and `pipx` can install
-  it by name. The npm package is already available.
 - GitHub Action Marketplace listing with versioned tags.
 - Manually label a stratified subset of the expanded 1,000-PR sample before making accuracy claims.
 - More agent-host setup guides, verified per host.
